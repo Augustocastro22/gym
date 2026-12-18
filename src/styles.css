@@ -565,3 +565,148 @@ textarea,
 .create-box .link {
   text-align: left;
 }
+
+/* Rutinas */
+.accent {
+  color: var(--accent);
+}
+.danger {
+  color: var(--danger);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.routine-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.routine-item.unresolved {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+.routine-item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.routine-item-name {
+  flex: 1;
+  text-align: left;
+  min-height: 44px;
+}
+.item-tools {
+  display: flex;
+}
+.target-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.target-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 80px;
+}
+.target-row label.grow {
+  flex: 1;
+  width: auto;
+}
+.target-row input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 1.1rem;
+  min-height: 48px;
+  width: 100%;
+}
+.times {
+  padding-bottom: 12px;
+  color: var(--muted);
+}
+.routine-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.import-routine {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+details.card summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Entrenamiento con rutina, edición y descanso */
+.target {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+}
+.exercise.done:not(.expanded) {
+  opacity: 0.75;
+}
+.sets li.editing {
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+.set-value {
+  text-align: left;
+  min-height: 40px;
+}
+.rest-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.workout.with-timer {
+  padding-bottom: 90px;
+}
+.rest-timer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
+  background: var(--surface);
+  border-top: 2px solid var(--accent);
+}
+.rest-timer.done {
+  background: var(--accent);
+  color: var(--accent-text);
+  justify-content: space-between;
+}
+.rest-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 90px;
+}
+.rest-time strong {
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.step-btn.small {
+  height: 48px;
+  min-width: 56px;
+  font-size: 1rem;
+}

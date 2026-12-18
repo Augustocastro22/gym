@@ -15,6 +15,13 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Las combinaciones se pueden guardar para elegirlas con un toque. Vienen cargadas las tres de siempre, y se pueden borrar y agregar otras.
   - Los músculos del día se pueden cambiar durante el entrenamiento.
   - Al agregar un ejercicio se muestran los de los músculos del día. Los de otros músculos aparecen al buscarlos.
+- Rutinas (decidido el 18/12/2026):
+  - Una rutina guarda ejercicios en orden, cada uno con series × repeticiones objetivo (por ejemplo 4 × 10 o 4 × 12-10-8-6).
+  - Se puede armar a mano, pegar el texto (por ejemplo de WhatsApp) o cargar desde una foto, impresa o escrita a mano.
+  - La foto se lee en el celular (sin IA ni cuenta, gratis). La primera vez necesita internet para descargar el lector. Con letra a mano puede leer mal: siempre hay una pantalla para revisar y corregir antes de guardar, y los renglones no reconocidos se eligen o se crean a mano.
+  - Al empezar el entrenamiento con una rutina, sus ejercicios aparecen cargados con el objetivo. Si la rutina da repeticiones por serie (12-10-8-6), cada serie sugiere la suya. Al completar las series de un ejercicio se abre el siguiente.
+- Se puede editar una serie ya cargada tocándola (decidido el 18/12/2026).
+- Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie (60 s, 90 s, 2 o 3 min, se elige en el entrenamiento) y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
 - La app trae cargados unos 55 ejercicios típicos con los nombres que se usan en el gimnasio (press banca, curl alternado, vuelos laterales, etc.), solo de los que llevan peso. En Avance aparecen solo los que ya se hicieron (decidido el 17/12/2026).
 - No hay rutina fija: los ejercicios cambian de una vez a otra.
 - Lo habitual son 4 series por ejercicio, pero a veces se hacen menos series o menos repeticiones.
@@ -71,4 +78,4 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 Para cuando la primera versión esté andando:
 
-1. **Servicio de nube:** Firebase, Supabase u otro.
+1. **Servicio de nube:** Firebase, Supabase u otro. Es lo próximo (pedido el 18/12/2026): hace falta elegir el servicio y crear la cuenta.

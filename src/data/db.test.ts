@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addSet,
   createExercise,
+  createRoutine,
+  deleteRoutine,
+  listRoutines,
+  updateRoutine,
+  updateSet,
   db,
   deleteCombo,
   deleteSet,
@@ -21,7 +26,7 @@ import {
 } from './db';
 
 beforeEach(async () => {
-  await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.combos.clear(), db.meta.clear()]);
+  await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.combos.clear(), db.routines.clear(), db.meta.clear()]);
 });
 
 describe('ejercicios', () => {
@@ -200,5 +205,91 @@ describe('copias de la versión anterior', () => {
     const w = await db.workouts.get('w1');
     expect(w?.groups).toEqual(['espalda', 'biceps']);
     expect(w).not.toHaveProperty('dayType');
+  });
+});
+
+describe('rutinas', () => {
+  it('crea, edita y borra', async () => {
+    const press = await createExercise('Press banca con barra', 'pecho');
+    const tri = await createExercise('Tríceps en polea con soga', 'triceps');
+    const r = await createRoutine({
+      name: '  Día   1 ',
+      groups: ['triceps', 'pecho'],
+      items: [
+        { exerciseId: press.id, sets: 4, reps: ' 12-10-8-6 ' },
+        { exerciseId: tri.id, sets: 0, reps: '12' },
+      ],
+    });
+    expect(r).toMatchObject({ name: 'Día 1', groups: ['pecho', 'triceps'] });
+    expect(r.items).toEqual([
+      { exerciseId: press.id, sets: 4, reps: '12-10-8-6' },
+      { exerciseId: tri.id, sets: null, reps: '12' },
+    ]);
+
+    await updateRoutine(r.id, { name: '', groups: [], items: [{ exerciseId: tri.id, sets: 3, reps: '15' }] });
+    const [edited] = await listRoutines();
+    expect(edited).toMatchObject({ name: 'Rutina', items: [{ exerciseId: tri.id, sets: 3, reps: '15' }] });
+
+    await deleteRoutine(r.id);
+    expect(await listRoutines()).toEqual([]);
+  });
+
+  it('al empezar con rutina guarda de qué rutina viene', async () => {
+    const press = await createExercise('Press banca con barra', 'pecho');
+    const r = await createRoutine({ name: 'Día 1', groups: ['pecho'], items: [{ exerciseId: press.id, sets: 4, reps: '10' }] });
+    const w = await startWorkout('2026-12-18', ['pecho'], r.id);
+    expect(w.routineId).toBe(r.id);
+  });
+
+  it('elegir una rutina con el entrenamiento de hoy ya empezado se la suma', async () => {
+    const w = await startWorkout('2026-12-18', ['piernas']);
+    const r = await createRoutine({ name: 'Brazos', groups: ['biceps'], items: [] });
+    const again = await startWorkout('2026-12-18', ['biceps'], r.id);
+    expect(again.id).toBe(w.id);
+    expect(again).toMatchObject({ routineId: r.id, groups: ['biceps', 'piernas'] });
+  });
+});
+
+describe('editar series', () => {
+  it('cambia peso y repeticiones sin cambiar el número de serie', async () => {
+    const w = await startWorkout('2026-12-18', ['pecho']);
+    const press = await createExercise('Press banca con barra', 'pecho');
+    await addSet(w, press.id, 40, 10);
+    const s2 = await addSet(w, press.id, 40, 10);
+    await updateSet(s2.id, 42.5, 8);
+    const sets = await setsForWorkout(w.id);
+    expect(sets.map((s) => [s.order, s.weight, s.reps])).toEqual([
+      [1, 40, 10],
+      [2, 42.5, 8],
+    ]);
+    expect(sets[1].updatedAt >= sets[1].createdAt).toBe(true);
+  });
+});
+
+describe('copias con rutinas', () => {
+  it('guarda y restaura rutinas', async () => {
+    const press = await createExercise('Press banca con barra', 'pecho');
+    await createRoutine({ name: 'Día 1', groups: ['pecho'], items: [{ exerciseId: press.id, sets: 4, reps: '10' }] });
+    const backup = JSON.parse(JSON.stringify(await exportBackup()));
+    expect(backup.version).toBe(3);
+    await db.routines.clear();
+    await importBackup(backup);
+    expect((await listRoutines()).map((r) => r.name)).toEqual(['Día 1']);
+  });
+
+  it('acepta copias de la versión 2', async () => {
+    const t = '2026-12-17T12:00:00.000Z';
+    const result = await importBackup({
+      app: 'gym-tracker',
+      version: 2,
+      exportedAt: t,
+      exercises: [],
+      workouts: [{ id: 'w2', createdAt: t, updatedAt: t, deleted: 0, date: '2026-12-17', groups: ['pecho'], note: '' }],
+      sets: [],
+      weekGoals: [],
+      combos: [],
+    });
+    expect(result.added).toBe(1);
+    expect(await listRoutines()).toEqual([]);
   });
 });

@@ -65,6 +65,7 @@ export interface Workout extends Base {
   date: string; // 'YYYY-MM-DD' local
   groups: MuscleGroup[]; // músculos que se entrenan ese día
   note: string;
+  routineId?: string; // rutina con la que se empezó, si hubo
 }
 
 export interface WorkoutSet extends Base {
@@ -87,15 +88,31 @@ export interface Combo extends Base {
   order: number;
 }
 
+/** Un ejercicio de una rutina, con su objetivo. */
+export interface RoutineItem {
+  exerciseId: string;
+  sets: number | null; // series objetivo
+  reps: string; // repeticiones objetivo: "10", "12-10-8-6", "8 a 10"; vacío si no hay
+}
+
+/** Rutina guardada: ejercicios con series × repeticiones objetivo, en orden. */
+export interface Routine extends Base {
+  name: string;
+  groups: MuscleGroup[];
+  items: RoutineItem[];
+  order: number;
+}
+
 export interface Backup {
   app: 'gym-tracker';
-  version: 2;
+  version: 3;
   exportedAt: string;
   exercises: Exercise[];
   workouts: Workout[];
   sets: WorkoutSet[];
   weekGoals: WeekGoal[];
   combos: Combo[];
+  routines: Routine[];
 }
 
 /** Versión 1: los entrenamientos tenían un tipo de día fijo en vez de grupos. */

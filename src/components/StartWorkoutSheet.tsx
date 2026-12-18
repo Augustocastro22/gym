@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { deleteCombo, listCombos, saveCombo } from '../data/db';
-import { groupsLabel, sameGroups, type MuscleGroup } from '../data/types';
+import { deleteCombo, listCombos, listRoutines, saveCombo } from '../data/db';
+import { groupsLabel, sameGroups, type MuscleGroup, type Routine } from '../data/types';
 import { GroupChips } from './GroupChips';
 import { Sheet } from './Sheet';
 
@@ -10,10 +10,11 @@ export function StartWorkoutSheet({
   onStart,
   onClose,
 }: {
-  onStart: (groups: MuscleGroup[]) => void;
+  onStart: (groups: MuscleGroup[], routine?: Routine) => void;
   onClose: () => void;
 }) {
   const combos = useLiveQuery(listCombos);
+  const routines = useLiveQuery(listRoutines);
   const [groups, setGroups] = useState<MuscleGroup[]>([]);
   const [save, setSave] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -27,6 +28,20 @@ export function StartWorkoutSheet({
 
   return (
     <Sheet title="¿Qué entrenás hoy?" onClose={onClose}>
+      {routines && routines.length > 0 && (
+        <section className="stack">
+          <h3 className="section-title">Tus rutinas</h3>
+          {routines.map((r) => (
+            <button key={r.id} className="secondary big routine-button" onClick={() => onStart(r.groups, r)}>
+              <span>{r.name}</span>
+              <span className="muted small">
+                {r.items.length} {r.items.length === 1 ? 'ejercicio' : 'ejercicios'}
+              </span>
+            </button>
+          ))}
+        </section>
+      )}
+
       {combos && combos.length > 0 && (
         <section className="stack">
           <div className="row-between">

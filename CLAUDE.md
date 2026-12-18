@@ -18,7 +18,9 @@ El usuario guarda datos reales en su celular para esa dirección: no cambiar la 
 - Datos en el celular con IndexedDB (Dexie). `src/data/db.ts` es la única parte que lee y guarda datos: para pasar a la nube se cambia ese archivo.
 - Reglas de los datos (no romperlas, son para poder sumar la nube): id único generado en el celular (`src/lib/ids.ts`), `createdAt` y `updatedAt` en cada registro, y `deleted: 1` en vez de borrar.
 - Los ejercicios y combinaciones iniciales están en `src/data/defaults.ts`, con id fijo `seed-...`. `ensureDefaults()` los carga una vez (marca en `meta`); si se agregan más, subir `SEED_VERSION`.
-- Esquema de la base: versión 2 (los entrenamientos tienen `groups` en vez de `dayType`). Cualquier cambio de esquema va en una versión nueva de Dexie con su `upgrade` y una prueba en `src/data/migration.test.ts`.
+- Esquema de la base: versión 3 (v2: los entrenamientos tienen `groups` en vez de `dayType`; v3: tabla `routines`). Copias de seguridad versión 3; `importBackup` acepta 1, 2 y 3. Cualquier cambio de esquema va en una versión nueva de Dexie con su `upgrade` y una prueba en `src/data/migration.test.ts`.
+- Rutinas desde texto: `src/lib/routineText.ts` (lee renglones como "Press banca 4x10" y títulos de día) y `src/lib/matchExercise.ts` (reconoce el ejercicio aunque esté abreviado o mal leído). Tienen muchas pruebas en `routineText.test.ts`: sumar un caso por cada renglón real que se lea mal.
+- Lectura de fotos: `src/lib/ocr.ts` con Tesseract.js, cargado solo al usarlo. El lector y el idioma español se descargan de jsDelivr la primera vez.
 - Pantallas en `src/screens/`, piezas reutilizables en `src/components/`, cálculos sin pantalla en `src/lib/`.
 - Navegación por hash (`#/entreno/<id>`) en `src/router.ts`, para que funcione el botón "atrás" del celular.
 

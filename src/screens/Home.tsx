@@ -12,7 +12,7 @@ import {
   trainedDates,
   workoutForDate,
 } from '../data/db';
-import { groupsLabel, type MuscleGroup } from '../data/types';
+import { groupsLabel, type MuscleGroup, type Routine } from '../data/types';
 import { addDays, daysBetween, formatShort, WEEK_LETTERS, weekDates, weekStart } from '../lib/dates';
 import { useToday } from '../lib/useToday';
 import { go } from '../router';
@@ -29,8 +29,8 @@ export function Home() {
     return withSets.filter((x) => x.sets.length > 0);
   });
 
-  async function start(groups: MuscleGroup[]) {
-    const w = await startWorkout(t, groups);
+  async function start(groups: MuscleGroup[], routine?: Routine) {
+    const w = await startWorkout(t, groups, routine?.id);
     setChoosingDay(false);
     go(`/entreno/${w.id}`);
   }

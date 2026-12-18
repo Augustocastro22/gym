@@ -13,14 +13,18 @@ export function ExercisePicker({
   exclude,
   onPick,
   onClose,
+  initialQuery = '',
+  initialGroup,
 }: {
+  initialQuery?: string;
+  initialGroup?: MuscleGroup;
   groups: MuscleGroup[];
   exclude: string[];
   onPick: (e: Exercise) => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState('');
-  const [newGroup, setNewGroup] = useState<MuscleGroup>(groups[0] ?? 'otro');
+  const [query, setQuery] = useState(initialQuery);
+  const [newGroup, setNewGroup] = useState<MuscleGroup>(initialGroup ?? groups[0] ?? 'otro');
   const [creating, setCreating] = useState(false);
   const all = useLiveQuery(listExercises);
 
