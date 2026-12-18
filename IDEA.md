@@ -1,6 +1,6 @@
 # App de seguimiento del gimnasio
 
-Estado: definiendo la idea. Todavía no hay código.
+Estado: primera versión publicada en https://augustocastro22.github.io/gym/ (17/12/2026).
 
 ## Objetivo
 
@@ -34,6 +34,8 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - En el inicio se ve el avance de la semana, por ejemplo "2 de 4 días".
   - Cuenta como día de gimnasio cada fecha con al menos una serie cargada.
   - La app no puede avisar sola el lunes porque no tiene servidor. Si más adelante se suma la nube, se puede agregar un aviso.
+- La app se publica en GitHub Pages, en https://augustocastro22.github.io/gym/, desde el repositorio público Augustocastro22/gym. Cada cambio que se sube a `main` se publica solo (decidido el 17/12/2026).
+  - Los datos quedan guardados para esa dirección. Si algún día cambia, hay que pasar el historial con una copia de seguridad.
 
 ## Reglas para poder pasar a la nube sin rehacer todo
 
@@ -67,4 +69,3 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 Para cuando la primera versión esté andando:
 
 1. **Servicio de nube:** Firebase, Supabase u otro.
-2. **Dónde se publica la app** para abrirla desde el celular.

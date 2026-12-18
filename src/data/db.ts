@@ -109,7 +109,8 @@ export async function recentWorkouts(limit: number): Promise<Workout[]> {
 
 export async function setsForWorkout(workoutId: string): Promise<WorkoutSet[]> {
   const list = await db.sets.where('workoutId').equals(workoutId).filter(alive).toArray();
-  return list.sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  // Por momento de carga; si dos series se guardaron en el mismo milisegundo, por número de serie.
+  return list.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.order - b.order);
 }
 
 export function allSets(): Promise<WorkoutSet[]> {
