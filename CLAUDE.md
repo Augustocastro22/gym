@@ -1,0 +1,28 @@
+# App de seguimiento del gimnasio
+
+- Leer `IDEA.md` antes de proponer o construir algo: tiene el objetivo, lo ya definido y lo que falta decidir.
+- Cuando se tome una decisión, anotarla en `IDEA.md` en "Lo que ya sabemos", con la fecha.
+- Responder en español.
+
+## Estado
+
+Primera versión armada (17/12/2026): meta semanal, carga serie por serie, avance por ejercicio (historial y gráfico de volumen) y copia de seguridad. Todavía no está publicada.
+
+## Cómo está hecha
+
+- App web (PWA) con React, TypeScript y Vite. Funciona sin conexión gracias al service worker de `vite-plugin-pwa`.
+- Datos en el celular con IndexedDB (Dexie). `src/data/db.ts` es la única parte que lee y guarda datos: para pasar a la nube se cambia ese archivo.
+- Reglas de los datos (no romperlas, son para poder sumar la nube): id único generado en el celular (`src/lib/ids.ts`), `createdAt` y `updatedAt` en cada registro, y `deleted: 1` en vez de borrar.
+- Pantallas en `src/screens/`, piezas reutilizables en `src/components/`, cálculos sin pantalla en `src/lib/`.
+- Navegación por hash (`#/entreno/<id>`) en `src/router.ts`, para que funcione el botón "atrás" del celular.
+
+## Comandos
+
+- `npm run dev`: abre la app en http://localhost:5173 (también accesible desde el celular en la misma red Wi-Fi).
+- `npm test`: pruebas de datos y cálculos.
+- `npm run build`: revisa tipos y genera la versión para publicar en `dist/`.
+- `npm run icons`: regenera los íconos de `public/`.
+
+## Herramientas en la PC (16/12/2026)
+
+Node 22, npm 11, Git 2.45, GitHub CLI. Python no está instalado.

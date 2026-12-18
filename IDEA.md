@@ -1,0 +1,70 @@
+# App de seguimiento del gimnasio
+
+Estado: definiendo la idea. Todavía no hay código.
+
+## Objetivo
+
+Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, para después poder ver el avance.
+
+## Lo que ya sabemos
+
+- Se entrena 3 o 4 veces por semana.
+- Los días se agrupan así:
+  - Pecho y tríceps
+  - Bíceps y espalda
+  - Piernas y hombros
+- No hay rutina fija: los ejercicios cambian de una vez a otra.
+- Lo habitual son 4 series por ejercicio, pero a veces se hacen menos series o menos repeticiones.
+- La app se usa solo en el celular (decidido el 17/12/2026). Tiene que poder usarse con una mano y cargar una serie en pocos toques.
+- Los datos se guardan primero en el celular, con un botón para descargar y volver a cargar una copia de seguridad. Más adelante se suman a la nube, que es el objetivo final (decidido el 17/12/2026).
+- Es una app web que se agrega a la pantalla de inicio del celular, no una app nativa. Tiene que funcionar sin conexión una vez abierta (decidido el 17/12/2026).
+- Se carga serie por serie durante el entrenamiento, en el descanso (decidido el 17/12/2026). Para eso:
+  - Cada serie se guarda apenas se carga. Si se cierra la app a mitad del entrenamiento, no se pierde nada.
+  - El peso y las repeticiones vienen completados con los de la serie anterior. Si no cambian, se guarda con un toque.
+  - Al elegir un ejercicio, se ve lo que se hizo la última vez.
+  - Botones grandes para sumar o restar peso y repeticiones, sin tener que escribir con el teclado.
+- El avance se ve por ejercicio, en dos partes (decidido el 17/12/2026):
+  - Historial con el detalle de cada día: fecha, peso y repeticiones de cada serie (por ejemplo, 40 kg × 10 / 10 / 8 / 6).
+  - Gráfico del volumen de cada día (suma de peso × repeticiones de todas las series), para ver la tendencia.
+- Todos los ejercicios llevan peso. No hace falta un caso para ejercicios sin peso como las dominadas (decidido el 17/12/2026).
+- En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
+- Meta semanal (decidido el 17/12/2026):
+  - La semana va de lunes a domingo.
+  - La primera vez que se abre la app en la semana, pregunta cuántos días se va a ir (por ejemplo 3, 4, 5 o 6). La meta se puede cambiar durante la semana.
+  - En el inicio se ve el avance de la semana, por ejemplo "2 de 4 días".
+  - Cuenta como día de gimnasio cada fecha con al menos una serie cargada.
+  - La app no puede avisar sola el lunes porque no tiene servidor. Si más adelante se suma la nube, se puede agregar un aviso.
+
+## Reglas para poder pasar a la nube sin rehacer todo
+
+- Cada registro (ejercicio, entrenamiento, serie) tiene un identificador único generado en el celular, no un número correlativo. Así no choca con lo que haya en la nube.
+- Cada registro guarda cuándo se creó y cuándo se modificó por última vez.
+- Lo que se borra se marca como borrado en lugar de eliminarse, para que la nube se entere.
+- La parte que lee y guarda los datos queda separada del resto de la app. Al pasar a la nube se cambia solo esa parte.
+- El formato de la copia de seguridad es el mismo que después se sube a la nube.
+
+## Qué implica para la app
+
+- Cada serie se guarda por separado, con su peso y sus repeticiones. Así entran sin problema 4x10, 3 series, o 10/10/8/6.
+- Las tres variables que importan son peso, repeticiones y cantidad de series. La cantidad de series no se carga aparte: es cuántas series se registraron ese día.
+- Cada serie puede tener distinto peso y distintas repeticiones.
+- Los ejercicios se eligen o se agregan en el momento. La app no exige una rutina.
+- Cada ejercicio se guarda una sola vez en una lista propia. Si el mismo figura con dos nombres, su historial queda partido.
+- El avance se mira por ejercicio, porque no todos se repiten cada semana.
+
+## Borrador de los datos
+
+| Qué | Campos |
+| --- | --- |
+| Ejercicio | nombre, grupo muscular |
+| Entrenamiento | fecha, tipo de día, nota opcional (por ejemplo, "cansado") |
+| Serie | entrenamiento, ejercicio, orden, peso, repeticiones |
+
+Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
+
+## Por decidir
+
+Para cuando la primera versión esté andando:
+
+1. **Servicio de nube:** Firebase, Supabase u otro.
+2. **Dónde se publica la app** para abrirla desde el celular.
