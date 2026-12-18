@@ -22,11 +22,12 @@ export function Exercises() {
       <header className="top">
         <h1>Avance</h1>
       </header>
-      {exercises.length === 0 && (
+      {lastDates.size === 0 && (
         <p className="muted">Cuando cargues tu primer entrenamiento, acá vas a ver el avance de cada ejercicio.</p>
       )}
       {MUSCLE_GROUPS.map((g) => {
-        const list = exercises.filter((e) => e.group === g.id);
+        // Solo los ejercicios que ya hiciste alguna vez.
+        const list = exercises.filter((e) => e.group === g.id && lastDates.has(e.id));
         if (list.length === 0) return null;
         return (
           <section key={g.id}>
@@ -38,7 +39,7 @@ export function Exercises() {
                   <li key={e.id}>
                     <button className="list-item" onClick={() => go(`/ejercicio/${e.id}`)}>
                       <span>{e.name}</span>
-                      <span className="muted small">{d ? formatShort(d) : 'sin series'}</span>
+                      <span className="muted small">{d && formatShort(d)}</span>
                     </button>
                   </li>
                 );

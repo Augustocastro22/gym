@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ExercisePicker } from '../components/ExercisePicker';
+import { GroupChips } from '../components/GroupChips';
+import { Sheet } from '../components/Sheet';
 import { Stepper, parseNumber } from '../components/Stepper';
 import {
   addSet,
@@ -11,7 +13,7 @@ import {
   setsForWorkout,
   updateWorkout,
 } from '../data/db';
-import { DAY_TYPES, type DayType, type Exercise, type Workout, type WorkoutSet } from '../data/types';
+import { groupsLabel, type Exercise, type Workout, type WorkoutSet } from '../data/types';
 import { formatShort } from '../lib/dates';
 import { formatWeight, summarizeSets } from '../lib/stats';
 import { back, go } from '../router';
@@ -23,6 +25,7 @@ export function WorkoutScreen({ id }: { id: string }) {
   const [pending, setPending] = useState<string[]>([]); // agregados que todavía no tienen series
   const [active, setActive] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [editingGroups, setEditingGroups] = useState(false);
 
   if (workout === null) {
     return (
@@ -56,20 +59,12 @@ export function WorkoutScreen({ id }: { id: string }) {
           ←
         </button>
         <div className="top-title">
-          <select
-            className="day-select"
-            value={workout.dayType}
-            onChange={(e) => updateWorkout(workout.id, { dayType: e.target.value as DayType })}
-            aria-label="Tipo de día"
-          >
-            {DAY_TYPES.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.label}
-              </option>
-            ))}
-          </select>
+          <h1>{groupsLabel(workout.groups)}</h1>
           <span className="muted small">{formatShort(workout.date)}</span>
         </div>
+        <button className="link" onClick={() => setEditingGroups(true)}>
+          Cambiar
+        </button>
       </header>
 
       {order.length === 0 && <p className="muted empty">Agregá el primer ejercicio para empezar.</p>}
@@ -100,7 +95,16 @@ export function WorkoutScreen({ id }: { id: string }) {
       </button>
 
       {picking && (
-        <ExercisePicker dayType={workout.dayType} exclude={order} onPick={pick} onClose={() => setPicking(false)} />
+        <ExercisePicker groups={workout.groups} exclude={order} onPick={pick} onClose={() => setPicking(false)} />
+      )}
+
+      {editingGroups && (
+        <Sheet title="¿Qué entrenás hoy?" onClose={() => setEditingGroups(false)}>
+          <GroupChips value={workout.groups} onChange={(groups) => updateWorkout(workout.id, { groups })} />
+          <button className="primary big" onClick={() => setEditingGroups(false)}>
+            Listo
+          </button>
+        </Sheet>
       )}
     </div>
   );
@@ -193,7 +197,7 @@ function ExerciseBlock({
           )}
 
           <div className="editor">
-            <Stepper label="Peso" value={weight} onChange={edit(setWeight)} step={2.5} unit="kg" decimal />
+            <Stepper label={/mancuerna/i.test(exercise.name) ? 'Peso de una mancuerna' : 'Peso'} value={weight} onChange={edit(setWeight)} step={2.5} unit="kg" decimal />
             <Stepper label="Repeticiones" value={reps} onChange={edit(setReps)} step={1} />
           </div>
           <button className="primary big" onClick={save} disabled={!valid || saving}>

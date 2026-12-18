@@ -9,10 +9,13 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 ## Lo que ya sabemos
 
 - Se entrena 3 o 4 veces por semana.
-- Los días se agrupan así:
-  - Pecho y tríceps
-  - Bíceps y espalda
-  - Piernas y hombros
+- Los días suelen ser pecho y tríceps, espalda y bíceps, o hombros y piernas, pero pueden combinarse otros músculos.
+- Qué se entrena cada día (decidido el 17/12/2026):
+  - Al empezar se eligen uno o varios músculos: pecho, espalda, hombros, bíceps, tríceps, piernas y abdominales.
+  - Las combinaciones se pueden guardar para elegirlas con un toque. Vienen cargadas las tres de siempre, y se pueden borrar y agregar otras.
+  - Los músculos del día se pueden cambiar durante el entrenamiento.
+  - Al agregar un ejercicio se muestran los de los músculos del día. Los de otros músculos aparecen al buscarlos.
+- La app trae cargados unos 55 ejercicios típicos con los nombres que se usan en el gimnasio (press banca, curl alternado, vuelos laterales, etc.), solo de los que llevan peso. En Avance aparecen solo los que ya se hicieron (decidido el 17/12/2026).
 - No hay rutina fija: los ejercicios cambian de una vez a otra.
 - Lo habitual son 4 series por ejercicio, pero a veces se hacen menos series o menos repeticiones.
 - La app se usa solo en el celular (decidido el 17/12/2026). Tiene que poder usarse con una mano y cargar una serie en pocos toques.
@@ -30,7 +33,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
 - Meta semanal (decidido el 17/12/2026):
   - La semana va de lunes a domingo.
-  - La primera vez que se abre la app en la semana, pregunta cuántos días se va a ir (por ejemplo 3, 4, 5 o 6). La meta se puede cambiar durante la semana.
+  - La primera vez que se abre la app en la semana, pregunta cuántos días se va a ir, de 1 a 6 (7 no es posible). La meta se puede cambiar durante la semana.
   - En el inicio se ve el avance de la semana, por ejemplo "2 de 4 días".
   - Cuenta como día de gimnasio cada fecha con al menos una serie cargada.
   - La app no puede avisar sola el lunes porque no tiene servidor. Si más adelante se suma la nube, se puede agregar un aviso.

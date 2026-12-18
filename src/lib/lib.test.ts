@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, formatShort, weekDates, weekStart } from './dates';
 import { formatWeight, groupByDate, summarizeSets, volume } from './stats';
 import { newId } from './ids';
+import { groupsLabel, sameGroups } from '../data/types';
 
 describe('fechas', () => {
   it('la semana empieza el lunes', () => {
@@ -68,5 +69,20 @@ describe('ids', () => {
     const a = newId();
     expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(newId()).not.toBe(a);
+  });
+});
+
+
+describe('nombres de los grupos', () => {
+  it('arma el nombre del día', () => {
+    expect(groupsLabel(['triceps', 'pecho'])).toBe('Pecho y tríceps');
+    expect(groupsLabel(['triceps', 'hombros', 'pecho'])).toBe('Pecho, hombros y tríceps');
+    expect(groupsLabel(['piernas'])).toBe('Piernas');
+    expect(groupsLabel([])).toBe('Entrenamiento');
+  });
+
+  it('compara sin importar el orden', () => {
+    expect(sameGroups(['biceps', 'espalda'], ['espalda', 'biceps'])).toBe(true);
+    expect(sameGroups(['biceps'], ['espalda', 'biceps'])).toBe(false);
   });
 });

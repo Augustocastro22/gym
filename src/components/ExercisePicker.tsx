@@ -1,46 +1,48 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createExercise, listExercises, normalizeName } from '../data/db';
-import { DAY_TYPES, MUSCLE_GROUPS, groupLabel, type DayType, type Exercise, type MuscleGroup } from '../data/types';
+import { MUSCLE_GROUPS, groupLabel, type Exercise, type MuscleGroup } from '../data/types';
 import { Sheet } from './Sheet';
 
-/** Elegir un ejercicio que ya existe o crear uno nuevo. */
+/**
+ * Elegir un ejercicio que ya existe o crear uno nuevo.
+ * Muestra los ejercicios de los músculos del día; al buscar, aparecen también los demás.
+ */
 export function ExercisePicker({
-  dayType,
+  groups,
   exclude,
   onPick,
   onClose,
 }: {
-  dayType: DayType;
+  groups: MuscleGroup[];
   exclude: string[];
   onPick: (e: Exercise) => void;
   onClose: () => void;
 }) {
-  const dayGroups = DAY_TYPES.find((d) => d.id === dayType)?.groups ?? [];
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<MuscleGroup>(dayGroups[0] ?? 'otro');
+  const [newGroup, setNewGroup] = useState<MuscleGroup>(groups[0] ?? 'otro');
+  const [creating, setCreating] = useState(false);
   const all = useLiveQuery(listExercises);
 
   const q = normalizeName(query);
-  const { ofDay, others, exact } = useMemo(() => {
-    const available = (all ?? []).filter((e) => !exclude.includes(e.id) && normalizeName(e.name).includes(q));
-    return {
-      ofDay: available.filter((e) => dayGroups.includes(e.group)),
-      others: available.filter((e) => !dayGroups.includes(e.group)),
-      exact: (all ?? []).find((e) => normalizeName(e.name) === q),
-    };
-  }, [all, exclude, q, dayGroups]);
+  const searching = q.length > 0;
+  const available = (all ?? []).filter((e) => !exclude.includes(e.id) && normalizeName(e.name).includes(q));
+  const exact = (all ?? []).find((e) => normalizeName(e.name) === q);
+
+  // Sin músculos elegidos, o buscando, se muestran todos los grupos.
+  const shownGroups = MUSCLE_GROUPS.filter((g) => groups.length === 0 || groups.includes(g.id));
+  const others = searching && groups.length > 0 ? available.filter((e) => !groups.includes(e.group)) : [];
 
   async function create() {
-    const e = await createExercise(query, group);
+    const e = await createExercise(query, newGroup);
     onPick(e);
   }
 
-  const item = (e: Exercise) => (
+  const item = (e: Exercise, showGroup: boolean) => (
     <li key={e.id}>
       <button className="list-item" onClick={() => onPick(e)}>
         <span>{e.name}</span>
-        <span className="muted small">{groupLabel(e.group)}</span>
+        {showGroup && <span className="muted small">{groupLabel(e.group)}</span>}
       </button>
     </li>
   );
@@ -51,46 +53,66 @@ export function ExercisePicker({
         className="search"
         placeholder="Buscar o escribir uno nuevo"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setCreating(false);
+        }}
+        enterKeyHint="search"
       />
-
-      {query.trim() && !exact && (
-        <div className="create-box">
-          <p className="small">
-            Crear <strong>«{query.trim()}»</strong> en:
-          </p>
-          <div className="chips">
-            {MUSCLE_GROUPS.map((g) => (
-              <button key={g.id} className={`chip ${g.id === group ? 'selected' : ''}`} onClick={() => setGroup(g.id)}>
-                {g.label}
-              </button>
-            ))}
-          </div>
-          <button className="primary" onClick={create}>
-            Crear y agregar
-          </button>
-        </div>
-      )}
 
       {exact && exclude.includes(exact.id) && <p className="muted small">«{exact.name}» ya está en este entrenamiento.</p>}
 
       <div className="picker-list">
-        {ofDay.length > 0 && (
-          <>
-            <h3 className="section-title">{DAY_TYPES.find((d) => d.id === dayType)?.label}</h3>
-            <ul className="list">{ofDay.map(item)}</ul>
-          </>
-        )}
+        {shownGroups.map((g) => {
+          const list = available.filter((e) => e.group === g.id);
+          if (list.length === 0) return null;
+          return (
+            <section key={g.id}>
+              <h3 className="section-title">{g.label}</h3>
+              <ul className="list">{list.map((e) => item(e, false))}</ul>
+            </section>
+          );
+        })}
         {others.length > 0 && (
-          <>
-            <h3 className="section-title">{ofDay.length > 0 ? 'Otros' : 'Ejercicios'}</h3>
-            <ul className="list">{others.map(item)}</ul>
-          </>
+          <section>
+            <h3 className="section-title">Otros músculos</h3>
+            <ul className="list">{others.map((e) => item(e, true))}</ul>
+          </section>
         )}
-        {all && all.length === 0 && !query && (
-          <p className="muted small">Todavía no hay ejercicios. Escribí el nombre del primero.</p>
+        {groups.length > 0 && !searching && (
+          <p className="muted small">Para un ejercicio de otro músculo, buscalo por nombre.</p>
         )}
       </div>
+
+      {searching && !exact && (
+        <div className="create-box">
+          {available.length > 0 && !creating ? (
+            <button className="link" onClick={() => setCreating(true)}>
+              + Crear «{query.trim()}» como ejercicio nuevo
+            </button>
+          ) : (
+            <>
+              <p className="small">
+                Crear <strong>«{query.trim()}»</strong> en:
+              </p>
+              <div className="chips">
+                {MUSCLE_GROUPS.map((g) => (
+                  <button
+                    key={g.id}
+                    className={`chip ${g.id === newGroup ? 'selected' : ''}`}
+                    onClick={() => setNewGroup(g.id)}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+              <button className="primary" onClick={create}>
+                Crear y agregar
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

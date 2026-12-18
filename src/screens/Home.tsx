@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Sheet } from '../components/Sheet';
+import { StartWorkoutSheet } from '../components/StartWorkoutSheet';
 import { WeekGoalSheet } from '../components/WeekGoalSheet';
 import {
   hasAnySets,
@@ -12,7 +12,7 @@ import {
   trainedDates,
   workoutForDate,
 } from '../data/db';
-import { DAY_TYPES, dayTypeLabel, type DayType } from '../data/types';
+import { groupsLabel, type MuscleGroup } from '../data/types';
 import { addDays, daysBetween, formatShort, WEEK_LETTERS, weekDates, weekStart } from '../lib/dates';
 import { useToday } from '../lib/useToday';
 import { go } from '../router';
@@ -29,8 +29,8 @@ export function Home() {
     return withSets.filter((x) => x.sets.length > 0);
   });
 
-  async function start(dayType: DayType) {
-    const w = await startWorkout(t, dayType);
+  async function start(groups: MuscleGroup[]) {
+    const w = await startWorkout(t, groups);
     setChoosingDay(false);
     go(`/entreno/${w.id}`);
   }
@@ -65,7 +65,7 @@ export function Home() {
               <li key={workout.id}>
                 <button className="list-item" onClick={() => go(`/entreno/${workout.id}`)}>
                   <span>
-                    <strong>{dayTypeLabel(workout.dayType)}</strong>
+                    <strong>{groupsLabel(workout.groups)}</strong>
                     <span className="muted small block">
                       {exercises} {exercises === 1 ? 'ejercicio' : 'ejercicios'} · {sets.length}{' '}
                       {sets.length === 1 ? 'serie' : 'series'}
@@ -79,17 +79,7 @@ export function Home() {
         </ul>
       </section>
 
-      {choosingDay && (
-        <Sheet title="¿Qué toca hoy?" onClose={() => setChoosingDay(false)}>
-          <div className="stack">
-            {DAY_TYPES.map((d) => (
-              <button key={d.id} className="secondary big" onClick={() => start(d.id)}>
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </Sheet>
-      )}
+      {choosingDay && <StartWorkoutSheet onStart={start} onClose={() => setChoosingDay(false)} />}
     </div>
   );
 }

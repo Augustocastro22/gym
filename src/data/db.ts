@@ -3,7 +3,20 @@
 
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
-import type { Backup, Base, DayType, Exercise, MuscleGroup, WeekGoal, Workout, WorkoutSet } from './types';
+import { DEFAULT_COMBOS, DEFAULT_EXERCISES, seedId } from './defaults';
+import {
+  LEGACY_DAY_TYPES,
+  sameGroups,
+  sortGroups,
+  type Backup,
+  type Base,
+  type Combo,
+  type Exercise,
+  type MuscleGroup,
+  type WeekGoal,
+  type Workout,
+  type WorkoutSet,
+} from './types';
 
 interface Meta {
   key: string;
@@ -15,6 +28,7 @@ class GymDB extends Dexie {
   workouts!: Table<Workout, string>;
   sets!: Table<WorkoutSet, string>;
   weekGoals!: Table<WeekGoal, string>;
+  combos!: Table<Combo, string>;
   meta!: Table<Meta, string>;
 
   constructor() {
@@ -26,6 +40,18 @@ class GymDB extends Dexie {
       weekGoals: 'id, weekStart, updatedAt',
       meta: 'key',
     });
+    // Versión 2: los entrenamientos pasan de un tipo de día fijo a músculos combinables.
+    this.version(2)
+      .stores({ combos: 'id, updatedAt' })
+      .upgrade((tx) =>
+        tx
+          .table('workouts')
+          .toCollection()
+          .modify((w: Workout & { dayType?: string }) => {
+            if (!Array.isArray(w.groups)) w.groups = LEGACY_DAY_TYPES[w.dayType ?? ''] ?? [];
+            delete w.dayType;
+          }),
+      );
   }
 }
 
@@ -88,16 +114,76 @@ export function getWorkout(id: string): Promise<Workout | undefined> {
 }
 
 /** Devuelve el entrenamiento de esa fecha o crea uno nuevo. */
-export async function startWorkout(date: string, dayType: DayType): Promise<Workout> {
+export async function startWorkout(date: string, groups: MuscleGroup[]): Promise<Workout> {
   const existing = await workoutForDate(date);
   if (existing) return existing;
-  const workout: Workout = { ...base(), date, dayType, note: '' };
+  const workout: Workout = { ...base(), date, groups: sortGroups(groups), note: '' };
   await db.workouts.add(workout);
   return workout;
 }
 
-export async function updateWorkout(id: string, changes: Partial<Pick<Workout, 'dayType' | 'note'>>): Promise<void> {
-  await db.workouts.update(id, { ...changes, updatedAt: now() });
+export async function updateWorkout(id: string, changes: Partial<Pick<Workout, 'groups' | 'note'>>): Promise<void> {
+  const clean = changes.groups ? { ...changes, groups: sortGroups(changes.groups) } : changes;
+  await db.workouts.update(id, { ...clean, updatedAt: now() });
+}
+
+// ---------- Combinaciones guardadas ----------
+
+export async function listCombos(): Promise<Combo[]> {
+  const list = await db.combos.filter(alive).toArray();
+  return list.sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+}
+
+/** Guarda la combinación si no existe ya una con los mismos músculos. */
+export async function saveCombo(groups: MuscleGroup[]): Promise<Combo | undefined> {
+  if (groups.length === 0) return undefined;
+  const list = await listCombos();
+  const existing = list.find((c) => sameGroups(c.groups, groups));
+  if (existing) return existing;
+  const combo: Combo = { ...base(), groups: sortGroups(groups), order: list.length };
+  await db.combos.add(combo);
+  return combo;
+}
+
+export async function deleteCombo(id: string): Promise<void> {
+  await db.combos.update(id, { deleted: 1, updatedAt: now() });
+}
+
+// ---------- Datos que trae la app ----------
+
+const SEED_VERSION = '1';
+
+/**
+ * Carga los ejercicios típicos y las combinaciones de siempre la primera vez que se abre la app.
+ * No duplica ejercicios que ya existan con el mismo nombre, y no vuelve a cargar nada que se haya borrado.
+ */
+export async function ensureDefaults(): Promise<void> {
+  await db.transaction('rw', [db.exercises, db.combos, db.meta], async () => {
+    if ((await getMeta('seed:exercises')) !== SEED_VERSION) {
+      const existing = await db.exercises.toArray();
+      const names = new Set(existing.map((e) => normalize(e.name)));
+      const ids = new Set(existing.map((e) => e.id));
+      const t = now();
+      for (const [group, list] of Object.entries(DEFAULT_EXERCISES) as [MuscleGroup, string[]][]) {
+        for (const name of list) {
+          const id = seedId(name);
+          if (ids.has(id) || names.has(normalize(name))) continue;
+          await db.exercises.add({ id, createdAt: t, updatedAt: t, deleted: 0, name, group });
+        }
+      }
+      await setMeta('seed:exercises', SEED_VERSION);
+    }
+    if ((await getMeta('seed:combos')) !== SEED_VERSION) {
+      const existing = await db.combos.toArray();
+      const t = now();
+      for (const [i, groups] of DEFAULT_COMBOS.entries()) {
+        const id = seedId(groups.join(' '));
+        if (existing.some((c) => c.id === id || sameGroups(c.groups, groups))) continue;
+        await db.combos.add({ id, createdAt: t, updatedAt: t, deleted: 0, groups: sortGroups(groups), order: i });
+      }
+      await setMeta('seed:combos', SEED_VERSION);
+    }
+  });
 }
 
 export async function recentWorkouts(limit: number): Promise<Workout[]> {
@@ -178,13 +264,14 @@ export async function setWeekGoal(weekStart: string, days: number): Promise<void
 // ---------- Copia de seguridad ----------
 
 export async function exportBackup(): Promise<Backup> {
-  const [exercises, workouts, sets, weekGoals] = await Promise.all([
+  const [exercises, workouts, sets, weekGoals, combos] = await Promise.all([
     db.exercises.toArray(),
     db.workouts.toArray(),
     db.sets.toArray(),
     db.weekGoals.toArray(),
+    db.combos.toArray(),
   ]);
-  return { app: 'gym-tracker', version: 1, exportedAt: now(), exercises, workouts, sets, weekGoals };
+  return { app: 'gym-tracker', version: 2, exportedAt: now(), exercises, workouts, sets, weekGoals, combos };
 }
 
 export interface ImportResult {
@@ -193,14 +280,21 @@ export interface ImportResult {
   unchanged: number;
 }
 
-function isBackup(x: unknown): x is Backup {
-  const b = x as Backup;
-  return (
-    !!b &&
-    b.app === 'gym-tracker' &&
-    b.version === 1 &&
-    [b.exercises, b.workouts, b.sets, b.weekGoals].every(Array.isArray)
-  );
+/** Acepta copias de la versión 1 y 2, y devuelve siempre la forma de la versión 2. */
+function readBackup(x: unknown): Backup | null {
+  const b = x as Omit<Backup, 'version'> & { version: number };
+  if (!b || b.app !== 'gym-tracker' || ![b.exercises, b.workouts, b.sets, b.weekGoals].every(Array.isArray)) {
+    return null;
+  }
+  if (b.version === 2 && Array.isArray(b.combos)) return b as Backup;
+  if (b.version === 1) {
+    const workouts = (b.workouts as (Workout & { dayType?: string })[]).map(({ dayType, ...w }) => ({
+      ...w,
+      groups: Array.isArray(w.groups) ? w.groups : (LEGACY_DAY_TYPES[dayType ?? ''] ?? []),
+    }));
+    return { ...b, version: 2, workouts, combos: [] };
+  }
+  return null;
 }
 
 /**
@@ -208,15 +302,17 @@ function isBackup(x: unknown): x is Backup {
  * queda la versión modificada más recientemente.
  */
 export async function importBackup(data: unknown): Promise<ImportResult> {
-  if (!isBackup(data)) throw new Error('El archivo no es una copia de esta app');
+  const backup = readBackup(data);
+  if (!backup) throw new Error('El archivo no es una copia de esta app');
   const result: ImportResult = { added: 0, updated: 0, unchanged: 0 };
   const pairs: [Table<Base, string>, Base[]][] = [
-    [db.exercises as unknown as Table<Base, string>, data.exercises],
-    [db.workouts as unknown as Table<Base, string>, data.workouts],
-    [db.sets as unknown as Table<Base, string>, data.sets],
-    [db.weekGoals as unknown as Table<Base, string>, data.weekGoals],
+    [db.exercises as unknown as Table<Base, string>, backup.exercises],
+    [db.workouts as unknown as Table<Base, string>, backup.workouts],
+    [db.sets as unknown as Table<Base, string>, backup.sets],
+    [db.weekGoals as unknown as Table<Base, string>, backup.weekGoals],
+    [db.combos as unknown as Table<Base, string>, backup.combos],
   ];
-  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.weekGoals], async () => {
+  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.weekGoals, db.combos], async () => {
     for (const [table, records] of pairs) {
       for (const incoming of records) {
         if (!incoming || typeof incoming.id !== 'string') continue;

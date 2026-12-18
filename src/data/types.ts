@@ -1,33 +1,52 @@
 // Forma de los datos. Todos los registros llevan id único, fechas de creación y
 // modificación, y una marca de borrado en vez de eliminarse (ver IDEA.md).
 
-export type MuscleGroup = 'pecho' | 'triceps' | 'biceps' | 'espalda' | 'piernas' | 'hombros' | 'otro';
+export type MuscleGroup =
+  | 'pecho'
+  | 'espalda'
+  | 'hombros'
+  | 'biceps'
+  | 'triceps'
+  | 'piernas'
+  | 'abdominales'
+  | 'otro';
 
 export const MUSCLE_GROUPS: { id: MuscleGroup; label: string }[] = [
   { id: 'pecho', label: 'Pecho' },
-  { id: 'triceps', label: 'Tríceps' },
-  { id: 'biceps', label: 'Bíceps' },
   { id: 'espalda', label: 'Espalda' },
-  { id: 'piernas', label: 'Piernas' },
   { id: 'hombros', label: 'Hombros' },
+  { id: 'biceps', label: 'Bíceps' },
+  { id: 'triceps', label: 'Tríceps' },
+  { id: 'piernas', label: 'Piernas' },
+  { id: 'abdominales', label: 'Abdominales' },
   { id: 'otro', label: 'Otro' },
 ];
 
-export type DayType = 'pecho-triceps' | 'biceps-espalda' | 'piernas-hombros' | 'otro';
-
-export const DAY_TYPES: { id: DayType; label: string; groups: MuscleGroup[] }[] = [
-  { id: 'pecho-triceps', label: 'Pecho y tríceps', groups: ['pecho', 'triceps'] },
-  { id: 'biceps-espalda', label: 'Bíceps y espalda', groups: ['biceps', 'espalda'] },
-  { id: 'piernas-hombros', label: 'Piernas y hombros', groups: ['piernas', 'hombros'] },
-  { id: 'otro', label: 'Otro', groups: [] },
-];
-
-export function dayTypeLabel(id: DayType): string {
-  return DAY_TYPES.find((d) => d.id === id)?.label ?? 'Entrenamiento';
-}
+/** Grupos que se pueden elegir para un día (todos menos "Otro"). */
+export const TRAINABLE_GROUPS = MUSCLE_GROUPS.filter((g) => g.id !== 'otro');
 
 export function groupLabel(id: MuscleGroup): string {
   return MUSCLE_GROUPS.find((g) => g.id === id)?.label ?? id;
+}
+
+/** Ordena los grupos siempre igual, para que "tríceps + pecho" y "pecho + tríceps" sean lo mismo. */
+export function sortGroups(groups: MuscleGroup[]): MuscleGroup[] {
+  const index = (g: MuscleGroup) => MUSCLE_GROUPS.findIndex((m) => m.id === g);
+  return [...new Set(groups)].sort((a, b) => index(a) - index(b));
+}
+
+/** "Pecho y tríceps", "Pecho, hombros y tríceps". */
+export function groupsLabel(groups: MuscleGroup[]): string {
+  const labels = sortGroups(groups).map((g, i) => (i === 0 ? groupLabel(g) : groupLabel(g).toLocaleLowerCase('es')));
+  if (labels.length === 0) return 'Entrenamiento';
+  if (labels.length === 1) return labels[0];
+  return `${labels.slice(0, -1).join(', ')} y ${labels[labels.length - 1]}`;
+}
+
+export function sameGroups(a: MuscleGroup[], b: MuscleGroup[]): boolean {
+  const x = sortGroups(a);
+  const y = sortGroups(b);
+  return x.length === y.length && x.every((g, i) => g === y[i]);
 }
 
 export interface Base {
@@ -44,7 +63,7 @@ export interface Exercise extends Base {
 
 export interface Workout extends Base {
   date: string; // 'YYYY-MM-DD' local
-  dayType: DayType;
+  groups: MuscleGroup[]; // músculos que se entrenan ese día
   note: string;
 }
 
@@ -62,12 +81,27 @@ export interface WeekGoal extends Base {
   days: number;
 }
 
+/** Combinación de músculos guardada para empezar rápido (por ejemplo, pecho y tríceps). */
+export interface Combo extends Base {
+  groups: MuscleGroup[];
+  order: number;
+}
+
 export interface Backup {
   app: 'gym-tracker';
-  version: 1;
+  version: 2;
   exportedAt: string;
   exercises: Exercise[];
   workouts: Workout[];
   sets: WorkoutSet[];
   weekGoals: WeekGoal[];
+  combos: Combo[];
 }
+
+/** Versión 1: los entrenamientos tenían un tipo de día fijo en vez de grupos. */
+export const LEGACY_DAY_TYPES: Record<string, MuscleGroup[]> = {
+  'pecho-triceps': ['pecho', 'triceps'],
+  'biceps-espalda': ['espalda', 'biceps'],
+  'piernas-hombros': ['hombros', 'piernas'],
+  otro: [],
+};

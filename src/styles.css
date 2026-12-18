@@ -227,7 +227,7 @@ button:disabled {
 }
 .goal-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 .goal-option {
@@ -283,17 +283,6 @@ button:disabled {
 }
 
 /* Entrenamiento */
-.day-select {
-  background: transparent;
-  border: none;
-  font-size: 1.3rem;
-  font-weight: 700;
-  padding: 0;
-  max-width: 100%;
-}
-.day-select option {
-  background: var(--surface);
-}
 .exercise.expanded {
   border-color: var(--accent);
 }
@@ -538,7 +527,41 @@ textarea,
   border-color: var(--danger);
 }
 
-.day-select {
-  width: fit-content;
-  padding-right: 4px;
+
+/* Elegir músculos */
+.big-chips .chip {
+  padding: 12px 18px;
+  font-size: 1rem;
+}
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.combo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.combo-row .secondary:disabled {
+  opacity: 0.7;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.create-box .link {
+  text-align: left;
 }

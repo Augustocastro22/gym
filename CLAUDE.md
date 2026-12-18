@@ -17,6 +17,8 @@ El usuario guarda datos reales en su celular para esa dirección: no cambiar la 
 - App web (PWA) con React, TypeScript y Vite. Funciona sin conexión gracias al service worker de `vite-plugin-pwa`.
 - Datos en el celular con IndexedDB (Dexie). `src/data/db.ts` es la única parte que lee y guarda datos: para pasar a la nube se cambia ese archivo.
 - Reglas de los datos (no romperlas, son para poder sumar la nube): id único generado en el celular (`src/lib/ids.ts`), `createdAt` y `updatedAt` en cada registro, y `deleted: 1` en vez de borrar.
+- Los ejercicios y combinaciones iniciales están en `src/data/defaults.ts`, con id fijo `seed-...`. `ensureDefaults()` los carga una vez (marca en `meta`); si se agregan más, subir `SEED_VERSION`.
+- Esquema de la base: versión 2 (los entrenamientos tienen `groups` en vez de `dayType`). Cualquier cambio de esquema va en una versión nueva de Dexie con su `upgrade` y una prueba en `src/data/migration.test.ts`.
 - Pantallas en `src/screens/`, piezas reutilizables en `src/components/`, cálculos sin pantalla en `src/lib/`.
 - Navegación por hash (`#/entreno/<id>`) en `src/router.ts`, para que funcione el botón "atrás" del celular.
 

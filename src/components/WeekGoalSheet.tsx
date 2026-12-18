@@ -1,7 +1,7 @@
 import { setWeekGoal } from '../data/db';
 import { Sheet } from './Sheet';
 
-const OPTIONS = [1, 2, 3, 4, 5, 6, 7];
+const OPTIONS = [1, 2, 3, 4, 5, 6];
 
 export function WeekGoalSheet({
   weekStart,

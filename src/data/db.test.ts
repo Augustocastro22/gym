@@ -4,7 +4,12 @@ import {
   addSet,
   createExercise,
   db,
+  deleteCombo,
   deleteSet,
+  ensureDefaults,
+  listCombos,
+  listExercises,
+  saveCombo,
   exportBackup,
   getWeekGoal,
   importBackup,
@@ -16,7 +21,7 @@ import {
 } from './db';
 
 beforeEach(async () => {
-  await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.meta.clear()]);
+  await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.combos.clear(), db.meta.clear()]);
 });
 
 describe('ejercicios', () => {
@@ -33,13 +38,13 @@ describe('ejercicios', () => {
 
 describe('entrenamientos y series', () => {
   it('un entrenamiento por día', async () => {
-    const a = await startWorkout('2026-12-17', 'pecho-triceps');
-    const b = await startWorkout('2026-12-17', 'piernas-hombros');
+    const a = await startWorkout('2026-12-17', ['pecho', 'triceps']);
+    const b = await startWorkout('2026-12-17', ['hombros', 'piernas']);
     expect(b.id).toBe(a.id);
   });
 
   it('numera las series y renumera al borrar', async () => {
-    const w = await startWorkout('2026-12-17', 'pecho-triceps');
+    const w = await startWorkout('2026-12-17', ['pecho', 'triceps']);
     const press = await createExercise('Press de banca', 'pecho');
     const s1 = await addSet(w, press.id, 40, 10);
     await addSet(w, press.id, 40, 10);
@@ -55,12 +60,12 @@ describe('entrenamientos y series', () => {
 
   it('trae las series de la última vez', async () => {
     const press = await createExercise('Press de banca', 'pecho');
-    const w1 = await startWorkout('2026-12-08', 'pecho-triceps');
+    const w1 = await startWorkout('2026-12-08', ['pecho', 'triceps']);
     await addSet(w1, press.id, 37.5, 10);
-    const w2 = await startWorkout('2026-12-10', 'pecho-triceps');
+    const w2 = await startWorkout('2026-12-10', ['pecho', 'triceps']);
     await addSet(w2, press.id, 40, 10);
     await addSet(w2, press.id, 40, 9);
-    const w3 = await startWorkout('2026-12-17', 'pecho-triceps');
+    const w3 = await startWorkout('2026-12-17', ['pecho', 'triceps']);
     await addSet(w3, press.id, 42.5, 8);
 
     const last = await lastSessionSets(press.id, '2026-12-17');
@@ -73,12 +78,12 @@ describe('entrenamientos y series', () => {
   it('cuenta los días entrenados en la semana', async () => {
     const press = await createExercise('Press de banca', 'pecho');
     for (const date of ['2026-12-13', '2026-12-14', '2026-12-16', '2026-12-21']) {
-      const w = await startWorkout(date, 'pecho-triceps');
+      const w = await startWorkout(date, ['pecho', 'triceps']);
       await addSet(w, press.id, 40, 10);
       await addSet(w, press.id, 40, 10);
     }
     // un entrenamiento empezado sin series no cuenta
-    await startWorkout('2026-12-17', 'otro');
+    await startWorkout('2026-12-17', []);
     const dates = await trainedDates('2026-12-14', '2026-12-20');
     expect([...dates].sort()).toEqual(['2026-12-14', '2026-12-16']);
   });
@@ -97,7 +102,7 @@ describe('meta semanal', () => {
 describe('copia de seguridad', () => {
   it('restaura todo en un celular vacío', async () => {
     const press = await createExercise('Press de banca', 'pecho');
-    const w = await startWorkout('2026-12-17', 'pecho-triceps');
+    const w = await startWorkout('2026-12-17', ['pecho', 'triceps']);
     await addSet(w, press.id, 40, 10);
     await setWeekGoal('2026-12-14', 4);
     const backup = JSON.parse(JSON.stringify(await exportBackup()));
@@ -121,5 +126,79 @@ describe('copia de seguridad', () => {
 
   it('rechaza archivos que no son una copia', async () => {
     await expect(importBackup({ hola: 1 })).rejects.toThrow('no es una copia');
+  });
+});
+
+describe('combinaciones', () => {
+  it('guarda sin duplicar y en orden canónico', async () => {
+    const a = await saveCombo(['triceps', 'pecho']);
+    const b = await saveCombo(['pecho', 'triceps']);
+    await saveCombo(['hombros', 'pecho', 'triceps']);
+    expect(b?.id).toBe(a?.id);
+    const list = await listCombos();
+    expect(list.map((c) => c.groups)).toEqual([
+      ['pecho', 'triceps'],
+      ['pecho', 'hombros', 'triceps'],
+    ]);
+  });
+
+  it('las borradas no aparecen', async () => {
+    const a = await saveCombo(['piernas']);
+    await deleteCombo(a!.id);
+    expect(await listCombos()).toEqual([]);
+    expect((await db.combos.get(a!.id))?.deleted).toBe(1);
+  });
+});
+
+describe('datos que trae la app', () => {
+  it('carga ejercicios y combinaciones una sola vez', async () => {
+    await ensureDefaults();
+    const exercises = await listExercises();
+    const combos = await listCombos();
+    expect(exercises.length).toBeGreaterThan(50);
+    expect(exercises.find((e) => e.name === 'Curl alternado con mancuernas')?.group).toBe('biceps');
+    expect(combos.map((c) => c.groups)).toEqual([
+      ['pecho', 'triceps'],
+      ['espalda', 'biceps'],
+      ['hombros', 'piernas'],
+    ]);
+
+    await ensureDefaults();
+    expect((await listExercises()).length).toBe(exercises.length);
+    expect((await listCombos()).length).toBe(3);
+  });
+
+  it('no duplica un ejercicio que ya existía con el mismo nombre', async () => {
+    const mine = await createExercise('press banca con BARRA', 'pecho');
+    await ensureDefaults();
+    const matches = (await listExercises()).filter((e) => e.name.toLowerCase() === 'press banca con barra');
+    expect(matches.map((e) => e.id)).toEqual([mine.id]);
+  });
+
+  it('no vuelve a cargar una combinación borrada', async () => {
+    await ensureDefaults();
+    const [first] = await listCombos();
+    await deleteCombo(first.id);
+    await ensureDefaults();
+    expect((await listCombos()).length).toBe(2);
+  });
+});
+
+describe('copias de la versión anterior', () => {
+  it('convierte el tipo de día en músculos', async () => {
+    const t = '2026-12-10T12:00:00.000Z';
+    const result = await importBackup({
+      app: 'gym-tracker',
+      version: 1,
+      exportedAt: t,
+      exercises: [],
+      workouts: [{ id: 'w1', createdAt: t, updatedAt: t, deleted: 0, date: '2026-12-10', dayType: 'biceps-espalda', note: '' }],
+      sets: [],
+      weekGoals: [],
+    });
+    expect(result.added).toBe(1);
+    const w = await db.workouts.get('w1');
+    expect(w?.groups).toEqual(['espalda', 'biceps']);
+    expect(w).not.toHaveProperty('dayType');
   });
 });
