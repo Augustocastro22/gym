@@ -4,7 +4,7 @@
 // - Bajar: lo que llegó a la nube desde la última bajada. El celular solo lo guarda si es más nuevo.
 // Los dos cortes tienen un margen para atrás: volver a mandar algo no cambia nada.
 
-import { SYNCED_KINDS, db, getMeta, mergeRecords, setMeta, syncedTable, type Kind } from './db';
+import { SYNCED_KINDS, db, ensureDefaults, getMeta, mergeRecords, setMeta, syncedTable, type Kind } from './db';
 import type { Base } from './types';
 
 export interface PushRow {
@@ -41,12 +41,25 @@ const minus = (iso: string, ms: number) => new Date(Date.parse(iso) - ms).toISOS
 /** Mientras se guarda lo que bajó de la nube, para que eso no cuente como un cambio del celular. */
 export let applyingRemote = false;
 
-export async function syncOnce(remote: Remote, userId: string): Promise<SyncResult> {
-  // Si en este celular entra otra cuenta, se empieza de cero: se sube y se baja todo.
-  if ((await getMeta('sync:user')) !== userId) {
-    await db.meta.bulkDelete(['sync:pushedUpTo', 'sync:pulledUpTo']);
-    await setMeta('sync:user', userId);
+/**
+ * Deja el celular a nombre de una cuenta. Si antes lo usaba otra, borra de acá lo de esa cuenta
+ * (sigue en la nube) para que no se mezclen. Lo cargado antes de tener cuenta pasa a la primera que entra.
+ */
+export async function claimPhone(userId: string): Promise<void> {
+  const before = await getMeta('sync:user');
+  if (before === userId) return;
+  if (before) {
+    const tables = SYNCED_KINDS.map(syncedTable);
+    await db.transaction('rw', [...tables, db.meta], async () => {
+      for (const table of [...tables, db.meta]) await table.clear();
+    });
+    await ensureDefaults();
   }
+  await setMeta('sync:user', userId);
+}
+
+export async function syncOnce(remote: Remote, userId: string): Promise<SyncResult> {
+  await claimPhone(userId);
 
   // Subir
   const pushedUpTo = await getMeta('sync:pushedUpTo');

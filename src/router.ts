@@ -6,7 +6,7 @@ export type Route =
   | { name: 'workout'; id: string }
   | { name: 'exercises' }
   | { name: 'exercise'; id: string }
-  | { name: 'backup' }
+  | { name: 'account' }
   | { name: 'routines' }
   | { name: 'routine'; id: string } // 'nueva' para crear
   | { name: 'import' };
@@ -20,8 +20,8 @@ export function parseHash(hash: string): Route {
       return { name: 'exercises' };
     case 'ejercicio':
       return parts[1] ? { name: 'exercise', id: parts[1] } : { name: 'exercises' };
-    case 'copia':
-      return { name: 'backup' };
+    case 'cuenta':
+      return { name: 'account' };
     case 'rutinas':
       return { name: 'routines' };
     case 'rutina':

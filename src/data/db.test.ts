@@ -15,9 +15,7 @@ import {
   listCombos,
   listExercises,
   saveCombo,
-  exportBackup,
   getWeekGoal,
-  importBackup,
   lastSessionSets,
   setsForWorkout,
   setWeekGoal,
@@ -104,36 +102,6 @@ describe('meta semanal', () => {
   });
 });
 
-describe('copia de seguridad', () => {
-  it('restaura todo en un celular vacío', async () => {
-    const press = await createExercise('Press de banca', 'pecho');
-    const w = await startWorkout('2026-12-17', ['pecho', 'triceps']);
-    await addSet(w, press.id, 40, 10);
-    await setWeekGoal('2026-12-14', 4);
-    const backup = JSON.parse(JSON.stringify(await exportBackup()));
-
-    await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear()]);
-    const result = await importBackup(backup);
-    expect(result).toEqual({ added: 4, updated: 0, unchanged: 0 });
-    expect((await setsForWorkout(w.id))[0].weight).toBe(40);
-  });
-
-  it('no pisa datos nuevos con una copia vieja', async () => {
-    const press = await createExercise('Press de banca', 'pecho');
-    const old = JSON.parse(JSON.stringify(await exportBackup()));
-    await new Promise((r) => setTimeout(r, 5));
-    await db.exercises.update(press.id, { name: 'Press plano', updatedAt: new Date().toISOString() });
-
-    const result = await importBackup(old);
-    expect(result).toEqual({ added: 0, updated: 0, unchanged: 1 });
-    expect((await db.exercises.get(press.id))?.name).toBe('Press plano');
-  });
-
-  it('rechaza archivos que no son una copia', async () => {
-    await expect(importBackup({ hola: 1 })).rejects.toThrow('no es una copia');
-  });
-});
-
 describe('combinaciones', () => {
   it('guarda sin duplicar y en orden canónico', async () => {
     const a = await saveCombo(['triceps', 'pecho']);
@@ -186,25 +154,6 @@ describe('datos que trae la app', () => {
     await deleteCombo(first.id);
     await ensureDefaults();
     expect((await listCombos()).length).toBe(2);
-  });
-});
-
-describe('copias de la versión anterior', () => {
-  it('convierte el tipo de día en músculos', async () => {
-    const t = '2026-12-10T12:00:00.000Z';
-    const result = await importBackup({
-      app: 'gym-tracker',
-      version: 1,
-      exportedAt: t,
-      exercises: [],
-      workouts: [{ id: 'w1', createdAt: t, updatedAt: t, deleted: 0, date: '2026-12-10', dayType: 'biceps-espalda', note: '' }],
-      sets: [],
-      weekGoals: [],
-    });
-    expect(result.added).toBe(1);
-    const w = await db.workouts.get('w1');
-    expect(w?.groups).toEqual(['espalda', 'biceps']);
-    expect(w).not.toHaveProperty('dayType');
   });
 });
 
@@ -263,33 +212,5 @@ describe('editar series', () => {
       [2, 42.5, 8],
     ]);
     expect(sets[1].updatedAt >= sets[1].createdAt).toBe(true);
-  });
-});
-
-describe('copias con rutinas', () => {
-  it('guarda y restaura rutinas', async () => {
-    const press = await createExercise('Press banca con barra', 'pecho');
-    await createRoutine({ name: 'Día 1', groups: ['pecho'], items: [{ exerciseId: press.id, sets: 4, reps: '10' }] });
-    const backup = JSON.parse(JSON.stringify(await exportBackup()));
-    expect(backup.version).toBe(3);
-    await db.routines.clear();
-    await importBackup(backup);
-    expect((await listRoutines()).map((r) => r.name)).toEqual(['Día 1']);
-  });
-
-  it('acepta copias de la versión 2', async () => {
-    const t = '2026-12-17T12:00:00.000Z';
-    const result = await importBackup({
-      app: 'gym-tracker',
-      version: 2,
-      exportedAt: t,
-      exercises: [],
-      workouts: [{ id: 'w2', createdAt: t, updatedAt: t, deleted: 0, date: '2026-12-17', groups: ['pecho'], note: '' }],
-      sets: [],
-      weekGoals: [],
-      combos: [],
-    });
-    expect(result.added).toBe(1);
-    expect(await listRoutines()).toEqual([]);
   });
 });

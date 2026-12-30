@@ -8,7 +8,6 @@ import {
   LEGACY_DAY_TYPES,
   sameGroups,
   sortGroups,
-  type Backup,
   type Base,
   type Combo,
   type Routine,
@@ -62,7 +61,7 @@ class GymDB extends Dexie {
 
 export const db = new GymDB();
 
-/** Tablas que se copian y se sincronizan con la nube (meta queda solo en el celular). */
+/** Tablas que se sincronizan con la nube (meta queda solo en el celular). */
 export const SYNCED_KINDS = ['exercises', 'workouts', 'sets', 'weekGoals', 'combos', 'routines'] as const;
 export type Kind = (typeof SYNCED_KINDS)[number];
 
@@ -70,12 +69,18 @@ export function syncedTable(kind: Kind): Table<Base, string> {
   return db[kind] as unknown as Table<Base, string>;
 }
 
+export interface MergeResult {
+  added: number;
+  updated: number;
+  unchanged: number;
+}
+
 /**
- * Suma registros que vienen de afuera (copia o nube). Nada se pisa con algo más viejo:
+ * Suma registros que vienen de la nube. Nada se pisa con algo más viejo:
  * de cada registro queda la versión modificada más recientemente.
  */
-export async function mergeRecords(batches: [Kind, Base[]][]): Promise<ImportResult> {
-  const result: ImportResult = { added: 0, updated: 0, unchanged: 0 };
+export async function mergeRecords(batches: [Kind, Base[]][]): Promise<MergeResult> {
+  const result: MergeResult = { added: 0, updated: 0, unchanged: 0 };
   await db.transaction('rw', SYNCED_KINDS.map(syncedTable), async () => {
     for (const [kind, records] of batches) {
       const table = syncedTable(kind);
@@ -361,55 +366,7 @@ export async function setWeekGoal(weekStart: string, days: number): Promise<void
   }
 }
 
-// ---------- Copia de seguridad ----------
-
-export async function exportBackup(): Promise<Backup> {
-  const [exercises, workouts, sets, weekGoals, combos, routines] = await Promise.all([
-    db.exercises.toArray(),
-    db.workouts.toArray(),
-    db.sets.toArray(),
-    db.weekGoals.toArray(),
-    db.combos.toArray(),
-    db.routines.toArray(),
-  ]);
-  return { app: 'gym-tracker', version: 3, exportedAt: now(), exercises, workouts, sets, weekGoals, combos, routines };
-}
-
-export interface ImportResult {
-  added: number;
-  updated: number;
-  unchanged: number;
-}
-
-/** Acepta copias de las versiones 1 a 3, y devuelve siempre la forma de la versión 3. */
-function readBackup(x: unknown): Backup | null {
-  const b = x as Omit<Backup, 'version'> & { version: number };
-  if (!b || b.app !== 'gym-tracker' || ![b.exercises, b.workouts, b.sets, b.weekGoals].every(Array.isArray)) {
-    return null;
-  }
-  if (b.version === 3 && Array.isArray(b.combos) && Array.isArray(b.routines)) return b as Backup;
-  if (b.version === 2 && Array.isArray(b.combos)) return { ...(b as Omit<Backup, 'version' | 'routines'>), version: 3, routines: [] };
-  if (b.version === 1) {
-    const workouts = (b.workouts as (Workout & { dayType?: string })[]).map(({ dayType, ...w }) => ({
-      ...w,
-      groups: Array.isArray(w.groups) ? w.groups : (LEGACY_DAY_TYPES[dayType ?? ''] ?? []),
-    }));
-    return { ...b, version: 3, workouts, combos: [], routines: [] };
-  }
-  return null;
-}
-
-/** Suma una copia a lo que ya hay, con las mismas reglas que la nube. */
-export async function importBackup(data: unknown): Promise<ImportResult> {
-  const backup = readBackup(data);
-  if (!backup) throw new Error('El archivo no es una copia de esta app');
-  const result = await mergeRecords(SYNCED_KINDS.map((kind) => [kind, backup[kind] as Base[]]));
-  // Lo que vino en la copia puede ser más viejo que lo último subido: la próxima vez se sube todo.
-  await db.meta.delete('sync:pushedUpTo');
-  return result;
-}
-
-// ---------- Datos internos de la app (no se copian ni se suben) ----------
+// ---------- Datos internos de la app (no se suben) ----------
 
 export async function getMeta(key: string): Promise<string | undefined> {
   return (await db.meta.get(key))?.value;
@@ -417,8 +374,4 @@ export async function getMeta(key: string): Promise<string | undefined> {
 
 export async function setMeta(key: string, value: string): Promise<void> {
   await db.meta.put({ key, value });
-}
-
-export async function hasAnySets(): Promise<boolean> {
-  return (await db.sets.filter(alive).limit(1).count()) > 0;
 }

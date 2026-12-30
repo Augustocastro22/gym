@@ -4,7 +4,9 @@ import { Home } from './screens/Home';
 import { WorkoutScreen } from './screens/Workout';
 import { Exercises } from './screens/Exercises';
 import { ExerciseDetail } from './screens/ExerciseDetail';
-import { BackupScreen } from './screens/Backup';
+import { Account } from './screens/Account';
+import { Login } from './screens/Login';
+import { useCloud } from './data/cloud';
 import { Routines } from './screens/Routines';
 import { RoutineEdit } from './screens/RoutineEdit';
 import { ImportRoutine } from './screens/ImportRoutine';
@@ -14,6 +16,7 @@ const FULL_SCREEN = new Set(['workout', 'routine', 'import']);
 
 export function App() {
   const route = useRoute();
+  const cloud = useCloud();
   // El link del mail de confirmación abre el navegador, no la app agregada a la pantalla de inicio.
   const [confirmed, setConfirmed] = useState(
     // Si el link venció, Supabase vuelve con un error: ahí no hay nada confirmado.
@@ -25,7 +28,7 @@ export function App() {
       <main>
         <div className="screen">
           <h1>Email confirmado</h1>
-          <p>Tu cuenta ya está lista. Volvé a la app en tu pantalla de inicio y entrá con tu contraseña desde Datos.</p>
+          <p>Tu cuenta ya está lista. Volvé a la app en tu pantalla de inicio y entrá con tu contraseña.</p>
           <button
             className="secondary big"
             onClick={() => {
@@ -40,6 +43,21 @@ export function App() {
     );
   }
 
+  // Cada persona entra con su usuario. Con la cuenta ya abierta en el celular, anda también sin internet.
+  if (cloud.status === 'signed-out') return <Login />;
+  if (cloud.status === 'loading' || cloud.firstSync) {
+    return (
+      <main>
+        <div className="screen login">
+          <h1>Gym</h1>
+          <p className="muted" role="status">
+            {cloud.firstSync ? 'Trayendo tus datos…' : 'Abriendo…'}
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <>
       <main>
@@ -47,7 +65,7 @@ export function App() {
         {route.name === 'workout' && <WorkoutScreen key={route.id} id={route.id} />}
         {route.name === 'exercises' && <Exercises />}
         {route.name === 'exercise' && <ExerciseDetail key={route.id} id={route.id} />}
-        {route.name === 'backup' && <BackupScreen />}
+        {route.name === 'account' && <Account />}
         {route.name === 'routines' && <Routines />}
         {route.name === 'routine' && <RoutineEdit key={route.id} id={route.id} />}
         {route.name === 'import' && <ImportRoutine />}
@@ -66,8 +84,8 @@ export function App() {
           >
             Avance
           </button>
-          <button className={route.name === 'backup' ? 'active' : ''} onClick={() => go('/copia')}>
-            Datos
+          <button className={route.name === 'account' ? 'active' : ''} onClick={() => go('/cuenta')}>
+            Cuenta
           </button>
         </nav>
       )}

@@ -12,14 +12,12 @@ import {
   listCombos,
   listExercises,
   renameExercise,
-  importBackup,
-  exportBackup,
   setsForWorkout,
   startWorkout,
   syncedTable,
   updateSet,
 } from './db';
-import { syncOnce, type PulledRow, type PushRow, type Remote } from './sync';
+import { claimPhone, syncOnce, type PulledRow, type PushRow, type Remote } from './sync';
 import type { Base } from './types';
 
 /** Nube de mentira que se comporta como la tabla `records` y la función `push_records`. */
@@ -147,26 +145,29 @@ describe('sincronización', () => {
     expect(inCloud(s2.id)).toMatchObject({ weight: 45, order: 1 });
   });
 
-  it('después de cargar una copia vieja, la vuelve a subir entera', async () => {
-    const cloud = new FakeCloud();
+  it('lo cargado antes de tener cuenta pasa a la primera que entra', async () => {
     const press = await createExercise('Press banca con barra', 'pecho');
-    const backup = JSON.parse(JSON.stringify(await exportBackup()));
-    await syncOnce(cloud, 'u1');
-    cloud.rows.clear();
-
-    await importBackup(backup);
-    expect(await getMeta('sync:pushedUpTo')).toBeUndefined();
-    await syncOnce(cloud, 'u1');
-    expect(cloud.rows.has(`exercises:${press.id}`)).toBe(true);
+    await claimPhone('a');
+    expect(await db.exercises.get(press.id)).toBeDefined();
   });
 
-  it('si entra otra cuenta en el celular, empieza de cero', async () => {
-    const cloudA = new FakeCloud();
-    await createExercise('Press banca con barra', 'pecho');
+  it('si entra otra persona en el celular, no se mezclan los datos', async () => {
+    const [cloudA, cloudB] = [new FakeCloud(), new FakeCloud()];
+    await ensureDefaults();
+    const press = await createExercise('Ejercicio de A', 'pecho');
+    const w = await startWorkout('2026-12-18', ['pecho']);
+    await addSet(w, press.id, 40, 10);
     await syncOnce(cloudA, 'a');
 
-    const cloudB = new FakeCloud();
-    expect(await syncOnce(cloudB, 'b')).toMatchObject({ pushed: 1 });
-    expect(cloudB.rows.size).toBe(1);
+    await syncOnce(cloudB, 'b');
+    expect(cloudB.rows.has(`exercises:${press.id}`)).toBe(false);
+    expect([...cloudB.rows.values()].some((r) => r.kind === 'workouts' || r.kind === 'sets')).toBe(false);
+    expect(await db.sets.count()).toBe(0);
+    expect((await listExercises()).length).toBeGreaterThan(10); // arranca con los que trae la app
+
+    // Vuelve la primera persona: recupera lo suyo de la nube.
+    await syncOnce(cloudA, 'a');
+    expect(await setsForWorkout(w.id)).toHaveLength(1);
+    expect(await getMeta('sync:user')).toBe('a');
   });
 });

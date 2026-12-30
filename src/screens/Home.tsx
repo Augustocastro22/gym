@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { StartWorkoutSheet } from '../components/StartWorkoutSheet';
-import { useCloud } from '../data/cloud';
 import { WeekGoalSheet } from '../components/WeekGoalSheet';
 import {
-  hasAnySets,
-  getMeta,
   getWeekGoal,
   recentWorkouts,
   setsForWorkout,
@@ -43,8 +40,6 @@ export function Home() {
       </header>
 
       <WeekCard weekStart={ws} today={t} />
-
-      <BackupReminder />
 
       {todayWorkout ? (
         <button className="primary big" onClick={() => go(`/entreno/${todayWorkout.id}`)}>
@@ -150,25 +145,4 @@ function weekMessage(done: number, goal: number, daysLeft: number): string {
   const text = `Te ${missing === 1 ? 'falta 1 día' : `faltan ${missing} días`}`;
   if (missing > daysLeft) return `${text} y quedan ${daysLeft} en la semana.`;
   return `${text}.`;
-}
-
-function BackupReminder() {
-  useToday(); // vuelve a calcular al abrir la app otro día
-  const inCloud = Boolean(useCloud().email);
-  const info = useLiveQuery(async () => {
-    const last = await getMeta('lastBackupAt');
-    const anySet = await hasAnySets();
-    return { last: last ?? null, anySet };
-  });
-  if (inCloud || !info || !info.anySet) return null;
-  const days = info.last ? Math.floor((Date.now() - Date.parse(info.last)) / 86_400_000) : null;
-  if (days !== null && days < 7) return null;
-  return (
-    <button className="card warning" onClick={() => go('/copia')}>
-      {days === null
-        ? 'Todavía no guardaste una copia de seguridad.'
-        : `Hace ${days} días que no guardás una copia de seguridad.`}{' '}
-      <span className="link">Guardar ahora</span>
-    </button>
-  );
 }

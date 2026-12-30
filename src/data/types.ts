@@ -103,18 +103,6 @@ export interface Routine extends Base {
   order: number;
 }
 
-export interface Backup {
-  app: 'gym-tracker';
-  version: 3;
-  exportedAt: string;
-  exercises: Exercise[];
-  workouts: Workout[];
-  sets: WorkoutSet[];
-  weekGoals: WeekGoal[];
-  combos: Combo[];
-  routines: Routine[];
-}
-
 /** Versión 1: los entrenamientos tenían un tipo de día fijo en vez de grupos. */
 export const LEGACY_DAY_TYPES: Record<string, MuscleGroup[]> = {
   'pecho-triceps': ['pecho', 'triceps'],

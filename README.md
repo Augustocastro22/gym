@@ -4,7 +4,7 @@ App web para el celular para registrar entrenamientos: peso y repeticiones de ca
 
 App: https://gymrats-app.vercel.app/
 
-- Los datos se guardan en el celular (IndexedDB). Desde la pestaña "Datos" se guarda y se vuelve a cargar una copia de seguridad.
+- Los datos se guardan en el celular (IndexedDB). Cada persona entra con su usuario y sus datos se sincronizan con la nube.
 - Funciona sin conexión y se puede agregar a la pantalla de inicio.
 
 ## Empezar a trabajar
@@ -20,7 +20,7 @@ npm test        # pruebas
 npm run build   # revisa tipos y compila
 ```
 
-No hace falta ninguna clave: sin entrar a una cuenta, la app funciona completa y guarda todo en el navegador.
+No hace falta ninguna clave. Para trabajar sin cuenta, crear un archivo `.env.local` con `VITE_SIN_NUBE=1`: la app no pide usuario y guarda todo en el navegador.
 
 Para proponer cambios: crear una rama y abrir un pull request. **Cada cambio que llega a `main` se publica solo** en Vercel, si pasan las pruebas (`vercel.json`), y también en GitHub Pages (`.github/workflows/deploy.yml`). Vercel arma además una vista previa de cada rama.
 
@@ -36,4 +36,4 @@ La app publicada ya tiene datos reales guardados en un celular. No cambiar la di
 
 ## La nube
 
-Todo se guarda primero en el celular y, si se entra con una cuenta, se sincroniza con Supabase. En desarrollo la app apunta al mismo proyecto que la publicada: sin entrar a una cuenta, nada sale del navegador.
+Todo se guarda primero en el celular y se sincroniza con Supabase. En desarrollo la app apunta al mismo proyecto que la publicada: lo que se carga con una cuenta es real. Para probar, usar `VITE_SIN_NUBE=1`.

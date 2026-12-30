@@ -118,12 +118,6 @@ button:disabled {
 .placeholder {
   min-height: 150px;
 }
-.warning {
-  border-color: var(--warn);
-  color: var(--text);
-  display: block;
-  width: 100%;
-}
 
 /* Botones */
 .primary,
@@ -712,8 +706,8 @@ details.card summary {
 }
 
 /* Nube */
-.card input[type='email'],
-.card input[type='password'] {
+.stack input[type='email'],
+.stack input[type='password'] {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -724,4 +718,11 @@ details.card summary {
 }
 .error-text {
   color: var(--danger);
+}
+
+/* Entrar */
+.login {
+  min-height: 85dvh;
+  justify-content: center;
+  text-align: center;
 }

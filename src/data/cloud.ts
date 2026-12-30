@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_KEY, SUPABASE_URL } from './cloudConfig';
 import { SYNCED_KINDS, getMeta, setMeta, syncedTable, type Kind } from './db';
-import { applyingRemote, syncOnce, type PulledRow, type Remote } from './sync';
+import { applyingRemote, claimPhone, syncOnce, type PulledRow, type Remote } from './sync';
 
 export type CloudStatus = 'off' | 'loading' | 'signed-out' | 'syncing' | 'synced' | 'offline' | 'error';
 
@@ -14,7 +14,9 @@ export interface CloudState {
   email?: string;
   lastSync?: string;
   error?: string;
-  /** Google está activado en Supabase: solo entonces se muestra el botón. */
+  /** Primera vez de esta cuenta en este celular: se espera a que baje lo que ya tenía. */
+  firstSync?: boolean;
+  /** false si Google está desactivado en Supabase: ahí no se muestra el botón. */
   google?: boolean;
 }
 
@@ -90,7 +92,7 @@ export function authError(e: unknown): string {
   if (code === 'user_already_exists') return 'Ya hay una cuenta con ese email. Entrá con tu contraseña.';
   if (code === 'weak_password') return 'Esa contraseña es muy débil. Probá con una más larga.';
   if (code === 'signup_disabled') return 'No se pueden crear cuentas nuevas en esta app.';
-  if (code === 'email_address_not_authorized') return 'Supabase no puede mandar mails a esa dirección. Usá el email de tu cuenta de Supabase.';
+  if (code === 'email_address_not_authorized') return 'Por ahora no se puede crear una cuenta con ese email. Probá entrando con Google.';
   if (status === 429) return 'Hubo muchos intentos seguidos. Esperá unos minutos y probá de nuevo.';
   return `No se pudo entrar: ${msg}`;
 }
@@ -98,7 +100,7 @@ export function authError(e: unknown): string {
 // ---------- Sincronización automática ----------
 
 let timer: number | undefined;
-let running = false;
+let running: Promise<void> | null = null;
 let again = false;
 
 /** Pide una sincronización. Si llegan varios cambios seguidos, se juntan en una sola. */
@@ -108,39 +110,78 @@ export function requestSync(delayMs = 0): void {
   timer = window.setTimeout(runSync, delayMs);
 }
 
-async function runSync() {
-  if (!client || !userId) return;
+function runSync(): Promise<void> {
+  if (!client || !userId) return Promise.resolve();
   if (running) {
     again = true;
-    return;
+    return running;
   }
-  if (!navigator.onLine) return setState({ status: 'offline' });
-  running = true;
-  setState({ status: 'syncing', error: undefined });
-  try {
-    await syncOnce(remote, userId);
-    const lastSync = new Date().toISOString();
-    await setMeta('sync:lastSyncAt', lastSync);
-    setState({ status: 'synced', lastSync });
-  } catch (e) {
-    const error = syncError(e);
-    setState({ status: navigator.onLine ? 'error' : 'offline', error });
-  } finally {
-    running = false;
+  if (!navigator.onLine) {
+    setState({ status: 'offline' });
+    return Promise.resolve();
+  }
+  running = syncAs(userId).finally(() => {
+    running = null;
     if (again) {
       again = false;
       requestSync(1000);
     }
+  });
+  return running;
+}
+
+async function syncAs(id: string): Promise<void> {
+  setState({ status: 'syncing', error: undefined });
+  try {
+    await syncOnce(remote, id);
+    const lastSync = new Date().toISOString();
+    await setMeta('sync:lastSyncAt', lastSync);
+    if (userId === id) setState({ status: 'synced', lastSync });
+  } catch (e) {
+    if (userId === id) setState({ status: navigator.onLine ? 'error' : 'offline', error: syncError(e) });
   }
 }
 
-function onSession(session: { user: { id: string; email?: string } } | null) {
-  const before = userId;
-  userId = session?.user.id ?? null;
-  if (!userId) return setState({ status: 'signed-out', email: undefined });
-  if (before === userId) return setState({ email: session!.user.email });
-  setState({ email: session!.user.email, status: 'syncing' });
-  requestSync();
+// ---------- Quién está usando la app ----------
+
+const AUTH_KEY = 'gym-auth';
+const FIRST_SYNC_MAX_MS = 10_000;
+
+interface User {
+  id: string;
+  email?: string;
+}
+
+/** La cuenta abierta en este celular, aunque no haya internet para renovar la sesión. */
+function storedUser(): User | null {
+  try {
+    const user = JSON.parse(localStorage.getItem(AUTH_KEY) ?? 'null')?.user;
+    return typeof user?.id === 'string' ? user : null;
+  } catch {
+    return null;
+  }
+}
+
+async function enter(user: User): Promise<void> {
+  if (userId === user.id) {
+    setState({ email: user.email });
+    if (state.status === 'offline' || state.status === 'error') requestSync();
+    return;
+  }
+  userId = user.id;
+  await claimPhone(user.id);
+  const lastSync = await getMeta('sync:lastSyncAt');
+  if (userId !== user.id) return; // salió mientras tanto
+  setState({ email: user.email, lastSync, status: 'syncing', firstSync: !lastSync });
+  const wait = new Promise((done) => window.setTimeout(done, FIRST_SYNC_MAX_MS));
+  await Promise.race([runSync(), wait]);
+  setState({ firstSync: false });
+}
+
+function leave() {
+  userId = null;
+  window.clearTimeout(timer);
+  setState({ status: 'signed-out', email: undefined, lastSync: undefined, error: undefined, firstSync: false });
 }
 
 /** Se llama una vez al abrir la app. */
@@ -148,14 +189,20 @@ export function initCloud(): void {
   if (!SUPABASE_URL || !SUPABASE_KEY || client) return;
   client = createClient(SUPABASE_URL, SUPABASE_KEY, {
     // PKCE: al volver de Google los datos llegan en ?code=…, sin pisar la navegación por hash.
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'gym-auth' },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: AUTH_KEY },
   });
   void fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })
     .then((r) => r.json())
     .then((r: { external?: { google?: boolean } }) => setState({ google: r.external?.google === true }))
-    .catch(() => {}); // sin conexión: queda solo email y contraseña
-  client.auth.onAuthStateChange((_event, session) => onSession(session));
-  void getMeta('sync:lastSyncAt').then((v) => v && !state.lastSync && setState({ lastSync: v }));
+    .catch(() => {}); // sin conexión: se muestran las dos formas de entrar
+  const known = storedUser();
+  if (known) void enter(known);
+  client.auth.onAuthStateChange((_event, session) => {
+    if (session) void enter(session.user);
+    // Sin internet Supabase no puede renovar la sesión y avisa que no hay ninguna, pero la cuenta
+    // sigue guardada: se sigue usando la app. Solo se sale cuando la sesión se borró de verdad.
+    else if (!storedUser()) leave();
+  });
 
   // Cada cambio en el celular se sube a los pocos segundos.
   for (const kind of SYNCED_KINDS) {
@@ -204,7 +251,14 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw new Error(authError(error));
 }
 
-/** Sale de la cuenta en este celular. Los datos quedan guardados en el celular. */
+/** Sube lo que falte. Devuelve true si quedó todo en la nube. */
+export async function flush(): Promise<boolean> {
+  await running;
+  await runSync();
+  return state.status === 'synced';
+}
+
+/** Sale de la cuenta en este celular. */
 export async function signOut(): Promise<void> {
   await client?.auth.signOut({ scope: 'local' });
 }
