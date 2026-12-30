@@ -107,6 +107,9 @@ export function Login() {
           {creating ? 'Ya tengo cuenta' : 'Crear una cuenta'}
         </button>
         {error && <p className="message error">{error}</p>}
+        <p className="muted small">
+          <a className="link" href={`${import.meta.env.BASE_URL}privacidad.html`}>Privacidad</a>
+        </p>
       </div>
     </main>
   );
