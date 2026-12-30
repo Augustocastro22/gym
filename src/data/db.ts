@@ -642,24 +642,37 @@ export async function lastSessionSets(exerciseId: string, beforeDate: string): P
   return previous.filter((s) => s.date === lastDate).sort((a, b) => a.order - b.order);
 }
 
-export async function addSet(workout: Workout, exerciseId: string, weight: number, reps: number): Promise<WorkoutSet> {
-  const sameExercise = (await setsForWorkout(workout.id)).filter((s) => s.exerciseId === exerciseId);
-  const order = sameExercise.reduce((max, s) => Math.max(max, s.order), 0) + 1;
-  const exercise = await db.exercises.get(exerciseId);
-  const unit = exercise ? unitFor(exercise) : 'kg';
-  const set: WorkoutSet = {
-    ...base(),
-    workoutId: workout.id,
-    exerciseId,
-    date: workout.date,
-    order,
-    weight,
-    unit,
-    reps,
-    ...(unit === 'ladrillos' ? plateOf(exercise) : {}),
-  };
-  await db.sets.add(set);
-  return set;
+/**
+ * Guarda una serie. `order` es su renglón en la tabla (1, 2, 3…); sin él va después de la última.
+ * Si ese renglón ya tiene una serie (dos toques seguidos), no se guarda otra.
+ */
+export async function addSet(
+  workout: Workout,
+  exerciseId: string,
+  weight: number,
+  reps: number,
+  order?: number,
+): Promise<WorkoutSet> {
+  return db.transaction('rw', [db.sets, db.exercises], async () => {
+    const sameExercise = (await setsForWorkout(workout.id)).filter((s) => s.exerciseId === exerciseId);
+    const taken = sameExercise.find((s) => s.order === order);
+    if (taken) return taken;
+    const exercise = await db.exercises.get(exerciseId);
+    const unit = exercise ? unitFor(exercise) : 'kg';
+    const set: WorkoutSet = {
+      ...base(),
+      workoutId: workout.id,
+      exerciseId,
+      date: workout.date,
+      order: order ?? sameExercise.reduce((max, s) => Math.max(max, s.order), 0) + 1,
+      weight,
+      unit,
+      reps,
+      ...(unit === 'ladrillos' ? plateOf(exercise) : {}),
+    };
+    await db.sets.add(set);
+    return set;
+  });
 }
 
 /** Cambia una serie ya cargada. La unidad solo se toca si se pasa. */
@@ -700,20 +713,9 @@ export async function applyPlate(exerciseId: string, all = false): Promise<void>
   });
 }
 
-/** Marca la serie como borrada y renumera las que quedan de ese ejercicio. */
+/** Marca la serie como borrada. Las demás no se renumeran: cada una sigue en su renglón. */
 export async function deleteSet(id: string): Promise<void> {
-  await db.transaction('rw', db.sets, async () => {
-    const set = await db.sets.get(id);
-    if (!set) return;
-    const t = now();
-    await db.sets.update(id, { deleted: 1, updatedAt: t });
-    const rest = (await db.sets.where('workoutId').equals(set.workoutId).filter(alive).toArray())
-      .filter((s) => s.exerciseId === set.exerciseId)
-      .sort((a, b) => a.order - b.order);
-    for (const [i, s] of rest.entries()) {
-      if (s.order !== i + 1) await db.sets.update(s.id, { order: i + 1, updatedAt: t });
-    }
-  });
+  await db.sets.update(id, { deleted: 1, updatedAt: now() });
 }
 
 /** Fechas distintas con al menos una serie cargada, entre `from` y `to` inclusive. */

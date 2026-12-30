@@ -886,6 +886,10 @@ details.card summary {
 .workout {
   gap: 30px;
 }
+/* La pantalla la acomoda Workout.tsx: que no lo haga también el navegador. */
+.workout {
+  overflow-anchor: none;
+}
 .workout.with-keypad {
   padding-bottom: 300px;
 }
@@ -1029,6 +1033,10 @@ details.card summary {
 }
 .set-row.next .cell {
   background: var(--surface-2);
+  color: var(--text);
+}
+/* Escrito a mano y sin tildar: se distingue de lo que solo se sugiere. */
+.set-row .cell.typed {
   color: var(--text);
 }
 .set-row.done {

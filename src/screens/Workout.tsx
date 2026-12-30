@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { EquipmentSheet } from '../components/EquipmentSheet';
 import { ExercisePicker } from '../components/ExercisePicker';
@@ -42,6 +42,16 @@ export function WorkoutScreen({ id }: { id: string }) {
     if (cell) document.querySelector('.cell.active')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [cell]);
 
+  // Al tildar en otro ejercicio, el − y el + se van del de arriba. Sin esto los renglones se corren
+  // y el toque siguiente cae en otra serie.
+  const still = useRef<{ el: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!still.current) return;
+    const { el, top } = still.current;
+    still.current = null;
+    window.scrollBy(0, el.getBoundingClientRect().top - top);
+  }, [focus]);
+
   if (workout === null) {
     return (
       <div className="screen">
@@ -74,6 +84,8 @@ export function WorkoutScreen({ id }: { id: string }) {
 
   function onSaved(exerciseId: string, count: number, planned: number) {
     const block = blocks.find((b) => b.includes(exerciseId)) ?? [exerciseId];
+    const el = document.getElementById(`ej-${exerciseId}`);
+    still.current = el && current !== exerciseId ? { el, top: el.getBoundingClientRect().top } : null;
     const counts = (x: string) => (x === exerciseId ? count : countOf(x));
     const missing = (x: string) => counts(x) < (targets.get(x)?.sets ?? (x === exerciseId ? planned : 1));
     // Intercalado: al otro ejercicio sin descanso; se descansa cuando los dos van parejos.

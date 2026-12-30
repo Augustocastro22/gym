@@ -142,7 +142,7 @@ describe('sincronización', () => {
 
     const inCloud = (id: string) => cloud.rows.get(`sets:${id}`)?.data as Base & { weight: number; order: number };
     expect(inCloud(s1.id).deleted).toBe(1);
-    expect(inCloud(s2.id)).toMatchObject({ weight: 45, order: 1 });
+    expect(inCloud(s2.id)).toMatchObject({ weight: 45, order: 2 });
   });
 
   it('lo cargado antes de tener cuenta pasa a la primera que entra', async () => {

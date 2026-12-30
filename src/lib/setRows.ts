@@ -16,6 +16,7 @@ export interface SetRow {
   previous?: WorkoutSet; // la misma serie, la última vez
   weight: string;
   reps: string;
+  typed?: { weight: boolean; reps: boolean }; // escrito a mano y todavía sin tildar
 }
 
 const DEFAULT_SETS = 4;
@@ -54,6 +55,22 @@ export function plannedSets(target: RoutineItem | undefined, last: WorkoutSet[])
   return target?.sets ?? (last.length || DEFAULT_SETS);
 }
 
+/** Cada serie hecha, en su renglón (`order`). Si dos dicen el mismo, por venir de otro celular, la segunda va al siguiente libre. */
+export function placeSets(sets: WorkoutSet[]): (WorkoutSet | undefined)[] {
+  const placed: (WorkoutSet | undefined)[] = [];
+  for (const s of [...sets].sort((a, b) => a.order - b.order)) {
+    let row = Math.max(0, s.order - 1);
+    while (placed[row]) row++;
+    placed[row] = s;
+  }
+  return Array.from(placed);
+}
+
+/**
+ * Cada renglón vale por sí mismo: lo que se escribe o se hace en uno no cambia a los demás.
+ * Lo que se sugiere es la misma serie de la última vez. Si el ejercicio es nuevo no hay de dónde sacarlo:
+ * solo la serie que sigue toma lo de la anterior ya hecha.
+ */
 export function buildRows(o: {
   sets: WorkoutSet[];
   last: WorkoutSet[];
@@ -62,29 +79,29 @@ export function buildRows(o: {
   unit: Unit;
   drafts: Record<number, Draft>;
 }): SetRow[] {
-  const rows: SetRow[] = [];
+  const placed = placeSets(o.sets);
   const perSet = repsPerSet(o.target);
   const usual = o.target ? firstReps(o.target.reps) : null;
-  let weightToday: string | undefined; // si hoy se cambió el peso, sigue en las series que faltan
-  let repsToday: string | undefined;
-  for (let i = 0; i < Math.max(o.count, o.sets.length); i++) {
-    const set = o.sets[i];
+  const next = nextRow(placed);
+  return Array.from({ length: Math.max(o.count, placed.length) }, (_, i) => {
+    const set = placed[i];
     const previous = o.last[i];
-    if (set) {
-      rows.push({ set, previous, weight: formatWeight(set.weight), reps: String(set.reps) });
-      weightToday = suggestWeight(set, o.unit) || weightToday;
-      repsToday = String(set.reps);
-      continue;
-    }
+    if (set) return { set, previous, weight: formatWeight(set.weight), reps: String(set.reps) };
     const draft = o.drafts[i] ?? {};
-    weightToday = draft.weight ?? weightToday;
-    rows.push({
+    const before = i === next ? placed[i - 1] : undefined;
+    return {
       previous,
-      weight: weightToday ?? suggestWeight(previous ?? o.last[o.last.length - 1], o.unit),
-      reps: draft.reps ?? String(perSet[i] ?? previous?.reps ?? usual ?? repsToday ?? 10),
-    });
-  }
-  return rows;
+      typed: { weight: draft.weight !== undefined, reps: draft.reps !== undefined },
+      weight: draft.weight ?? suggestWeight(previous ?? o.last[o.last.length - 1] ?? before, o.unit),
+      reps: draft.reps ?? String(perSet[i] ?? previous?.reps ?? usual ?? before?.reps ?? 10),
+    };
+  });
+}
+
+/** El renglón que toca: el primero sin hacer. */
+export function nextRow(placed: (WorkoutSet | undefined)[]): number {
+  const free = placed.findIndex((s) => !s);
+  return free < 0 ? placed.length : free;
 }
 
 /** Ejercicios en orden, con los intercalados juntos en el lugar del primero. */

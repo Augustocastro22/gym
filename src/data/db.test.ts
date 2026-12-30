@@ -111,7 +111,7 @@ describe('entrenamientos y series', () => {
     expect(b.id).toBe(a.id);
   });
 
-  it('numera las series y renumera al borrar', async () => {
+  it('numera las series y al borrar una las demás siguen en su renglón', async () => {
     const w = await startWorkout('2026-12-17', ['pecho', 'triceps']);
     const press = await createExercise('Press de banca', 'pecho');
     const s1 = await addSet(w, press.id, 40, 10);
@@ -121,7 +121,11 @@ describe('entrenamientos y series', () => {
 
     await deleteSet(s1.id);
     const left = await setsForWorkout(w.id);
-    expect(left.map((s) => [s.order, s.reps])).toEqual([[1, 10], [2, 8]]);
+    expect(left.map((s) => [s.order, s.reps])).toEqual([[2, 10], [3, 8]]);
+    // Al volver a cargarla va a su renglón, y dos toques seguidos no la duplican.
+    const again = await addSet(w, press.id, 45, 9, 1);
+    expect((await addSet(w, press.id, 45, 9, 1)).id).toBe(again.id);
+    expect((await setsForWorkout(w.id)).map((s) => s.order).sort()).toEqual([1, 2, 3]);
     // lo borrado queda marcado, no se elimina
     expect((await db.sets.get(s1.id))?.deleted).toBe(1);
   });

@@ -38,7 +38,10 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - En iPhone el enlace abre el navegador y no la app de la pantalla de inicio. Hay que entrar ahí con el mismo usuario y guardarla: llega sola a la app por la nube.
 - Pantalla de entrenamiento (decidido el 30/12/2026), la misma con rutina o sin ella:
   - Cada ejercicio es una tabla sin recuadros: serie, lo de la última vez, peso, repeticiones y un tilde. Al tildar se guarda la serie y el renglón queda verde; al destildar se borra.
-  - Los números ya vienen puestos. Al tocar uno se abre un teclado propio para escribir el valor exacto, sumar o restar, y pasar de kg a lb. El peso nuevo pasa a las series que faltan.
+  - Los números ya vienen puestos. Al tocar uno se abre un teclado propio para escribir el valor exacto, sumar o restar, y pasar de kg a lb.
+  - Cada serie es independiente (decidido el 30/12/2026; antes el peso nuevo pasaba a todas las que faltaban, y molestaba). Lo que se escribe o se tilda en un renglón queda en ese renglón, aunque se carguen varias a la vez o se tilden salteadas.
+  - Cada una sugiere lo de esa misma serie la última vez. En un ejercicio nuevo, solo la serie que sigue toma los números de la anterior ya hecha.
+  - Lo escrito sin tildar se ve en blanco (lo sugerido, en gris) y no se pierde al cambiar de pantalla o cerrar la app. Igual no cuenta hasta que se tilda.
   - La serie que toca tiene debajo un − y un + para el peso y otro para las repeticiones (30/12/2026). Pasan solos a la siguiente al tildar, y se esconden mientras está abierto el teclado.
   - Se pueden hacer menos series que las previstas: solo cuentan las tildadas. Un ejercicio que se dejó con menos series no se vuelve a marcar como el que toca; uno salteado entero, sí.
   - Están todos los ejercicios a la vista: se puede tildar en cualquiera. Lo naranja marca la serie que toca.
@@ -69,7 +72,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - Es una app web que se agrega a la pantalla de inicio del celular, no una app nativa. Tiene que funcionar sin conexión una vez abierta (decidido el 17/12/2026).
 - Se carga serie por serie durante el entrenamiento, en el descanso (decidido el 17/12/2026). Para eso:
   - Cada serie se guarda apenas se carga. Si se cierra la app a mitad del entrenamiento, no se pierde nada.
-  - El peso y las repeticiones vienen completados con los de la serie anterior. Si no cambian, se guarda con un toque.
+  - El peso y las repeticiones vienen completados con los de la misma serie de la última vez. Si no cambian, se guarda con un toque.
   - Al elegir un ejercicio, se ve lo que se hizo la última vez.
   - Botones grandes para sumar o restar peso y repeticiones, sin tener que escribir con el teclado.
 - El avance se ve por ejercicio, en dos partes (decidido el 17/12/2026):

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSet } from '../data/types';
-import { buildRows, groupBlocks, nextExercise, nextInSuperset, previousText } from './setRows';
+import { loadDrafts, saveDrafts } from './drafts';
+import { buildRows, groupBlocks, nextExercise, nextInSuperset, nextRow, placeSets, previousText } from './setRows';
 
 const set = (order: number, weight: number, reps: number, more: Partial<WorkoutSet> = {}): WorkoutSet => ({
   id: `s${order}`, createdAt: '', updatedAt: '', deleted: 0, workoutId: 'w', exerciseId: 'e', date: '2026-12-30', order, weight, reps, ...more,
@@ -19,9 +20,30 @@ describe('tabla de series', () => {
     expect(values(buildRows({ sets: [], last, target, count: 4, unit: 'kg', drafts: {} }))).toEqual(['20×12', '20×10', '17,5×8', '17,5×6']);
   });
 
-  it('el peso que se cambia hoy sigue en las que faltan', () => {
-    expect(values(buildRows({ sets: [set(1, 25, 10)], last, count: 3, unit: 'kg', drafts: {} }))).toEqual(['25×10', '25×9', '25×8']);
-    expect(values(buildRows({ sets: [], last, count: 3, unit: 'kg', drafts: { 1: { weight: '30' } } }))).toEqual(['20×10', '30×9', '30×8']);
+  it('lo que se escribe o se hace en una serie no cambia a las demás', () => {
+    expect(values(buildRows({ sets: [set(1, 25, 6)], last, count: 3, unit: 'kg', drafts: {} }))).toEqual(['25×6', '20×9', '17,5×8']);
+    const rows = buildRows({ sets: [], last, count: 3, unit: 'kg', drafts: { 1: { weight: '30' } } });
+    expect(values(rows)).toEqual(['20×10', '30×9', '17,5×8']);
+    expect(rows.map((r) => r.typed?.weight)).toEqual([false, true, false]);
+  });
+
+  it('una serie hecha queda en su renglón, aunque la de arriba no se haya hecho', () => {
+    const drafts = { 0: { weight: '30' }, 2: { weight: '45' } };
+    const rows = buildRows({ sets: [set(2, 50, 12)], last, count: 3, unit: 'kg', drafts });
+    expect(values(rows)).toEqual(['30×10', '50×12', '45×8']);
+    expect(rows.map((r) => !!r.set)).toEqual([false, true, false]);
+    expect(nextRow(placeSets([set(2, 50, 12)]))).toBe(0);
+    expect(nextRow(placeSets([set(1, 50, 12), set(2, 50, 12)]))).toBe(2);
+  });
+
+  it('en un ejercicio nuevo, solo la serie que sigue toma lo de la anterior', () => {
+    expect(values(buildRows({ sets: [], last: [], count: 3, unit: 'kg', drafts: { 0: { weight: '40', reps: '8' } } }))).toEqual(['40×8', '×10', '×10']);
+    expect(values(buildRows({ sets: [set(1, 40, 8)], last: [], count: 3, unit: 'kg', drafts: {} }))).toEqual(['40×8', '40×8', '×10']);
+  });
+
+  it('no pierde series si dos dicen el mismo renglón', () => {
+    const twice = [set(1, 20, 10), { ...set(1, 25, 9), id: 'otro' }, set(2, 30, 8)];
+    expect(placeSets(twice).map((s) => s?.weight)).toEqual([20, 25, 30]);
   });
 
   it('pasa kilos a libras, pero nunca a ladrillos', () => {
@@ -72,5 +94,19 @@ describe('ejercicios intercalados', () => {
     done.b = 1;
     expect(next('b')).toBeNull();
     expect(nextInSuperset(['a', 'b'], 'a', (x) => ({ a: 4, b: 3 })[x]!, () => 3)).toBeNull(); // el otro ya terminó
+  });
+});
+
+describe('lo escrito sin tildar', () => {
+  it('queda guardado por ejercicio, solo en ese entrenamiento', () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    saveDrafts('w1', 'a', { 1: { weight: '50' } }, store);
+    saveDrafts('w1', 'b', { 0: { reps: '8' } }, store);
+    expect(loadDrafts('w1', 'a', store)).toEqual({ 1: { weight: '50' } });
+    expect(loadDrafts('w1', 'b', store)).toEqual({ 0: { reps: '8' } });
+    expect(loadDrafts('w2', 'a', store)).toEqual({});
+    data.set('gym-drafts', '{roto');
+    expect(loadDrafts('w1', 'a', store)).toEqual({});
   });
 });

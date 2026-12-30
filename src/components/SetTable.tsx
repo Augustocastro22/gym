@@ -4,11 +4,14 @@ import { addSet, deleteSet, lastSessionSets, setWeightUnit, updateSet } from '..
 import { equipmentOf, isRepsOnly, kgOf, unitFor, unitOf, type Unit, type WeightUnit } from '../data/equipment';
 import type { Exercise, RoutineItem, Workout, WorkoutSet } from '../data/types';
 import { unlockAudio } from '../lib/alerts';
+import { loadDrafts, saveDrafts } from '../lib/drafts';
 import { buildRows, plannedSets, previousText, targetText, type Draft } from '../lib/setRows';
 import { formatKg, formatLoad, formatWeight } from '../lib/stats';
 import { ExerciseThumb } from './ExerciseImage';
 import { Keypad } from './Keypad';
 import { bumpValue, parseNumber } from './Stepper';
+
+const DOUBLE_TAP_MS = 400;
 
 /** De a cuánto suman y restan los botones. */
 const stepOf = (field: Cell['field'], unit: Unit) => (field === 'reps' || unit === 'ladrillos' ? 1 : unit === 'lb' ? 5 : 2.5);
@@ -43,10 +46,14 @@ export function SetTable({
 }) {
   const lastSets = useLiveQuery(() => lastSessionSets(exercise.id, workout.date), [exercise.id, workout.date]);
   const last = lastSets ?? [];
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [drafts, setDrafts] = useState<Record<number, Draft>>(() => loadDrafts(workout.id, exercise.id));
   const [extra, setExtra] = useState(0);
   const [typed, setTyped] = useState<string | null>(null); // lo que se escribe en una serie ya hecha
   const busy = useRef(false);
+  const lastToggle = useRef({ row: -1, at: 0 });
+  useEffect(() => {
+    if (Object.keys(drafts).length > 0) saveDrafts(workout.id, exercise.id, drafts);
+  }, [drafts, workout.id, exercise.id]);
 
   const equipment = equipmentOf(exercise);
   const unit = unitFor(exercise);
@@ -54,6 +61,7 @@ export function SetTable({
   const planned = plannedSets(target, last);
   const rows = buildRows({ sets, last, target, count: planned + extra, unit, drafts });
   const finished = sets.length >= planned;
+  const nextIndex = rows.findIndex((r) => !r.set);
 
   const editing = cell ? rows[cell.row] : undefined;
   const value = cell && editing ? ((editing.set ? typed : null) ?? editing[cell.field]) : '';
@@ -112,14 +120,16 @@ export function SetTable({
 
   async function toggle(index: number) {
     const row = rows[index];
-    if (busy.current) return;
+    // Un doble toque sin querer no tilda y destilda.
+    if (busy.current || (lastToggle.current.row === index && Date.now() - lastToggle.current.at < DOUBLE_TAP_MS)) return;
     busy.current = true;
     try {
       if (row.set) {
         // Destildar: la serie se borra y sus números quedan a mano para volver a tildarla.
         const sameUnit = unitOf(row.set) === unit;
+        setDrafts((d) => ({ ...d, [index]: { reps: row.reps, ...(sameUnit ? { weight: row.weight } : {}) } }));
         await deleteSet(row.set.id);
-        setDrafts((d) => ({ ...d, [sets.length - 1]: { reps: row.reps, ...(sameUnit ? { weight: row.weight } : {}) } }));
+        lastToggle.current = { row: index, at: Date.now() };
         onCell(null);
         return;
       }
@@ -128,13 +138,9 @@ export function SetTable({
       if (w === null) return open(index, 'weight');
       if (r === null || r < 1) return open(index, 'reps');
       unlockAudio();
-      await addSet(workout, exercise.id, w, Math.round(r));
+      await addSet(workout, exercise.id, w, Math.round(r), index + 1);
+      lastToggle.current = { row: index, at: Date.now() };
       navigator.vibrate?.(30);
-      setDrafts((d) => {
-        const { [index]: _saved, ...rest } = d;
-        const { [sets.length]: moved, ...others } = rest;
-        return index !== sets.length && moved ? { ...others, [index]: moved } : rest;
-      });
       onCell(null);
       onSaved(sets.length + 1, planned);
     } finally {
@@ -184,9 +190,10 @@ export function SetTable({
       </div>
 
       {rows.map((row, i) => {
-        const next = current && !row.set && i === sets.length;
-        const active = (field: Cell['field']) => (cell?.row === i && cell.field === field ? 'active' : '');
-        const shown = (field: Cell['field']) => (active(field) ? value : row[field]) || '–';
+        const next = current && i === nextIndex;
+        const isActive = (field: Cell['field']) => cell?.row === i && cell.field === field;
+        const look = (field: Cell['field']) => (isActive(field) ? 'active' : row.typed?.[field] ? 'typed' : '');
+        const shown = (field: Cell['field']) => (isActive(field) ? value : row[field]) || '–';
         return (
           <Fragment key={i}>
             <div className={`set-row ${row.set ? 'done' : ''} ${next ? 'next' : ''}`}>
@@ -195,12 +202,12 @@ export function SetTable({
               {repsOnly ? (
                 <span />
               ) : (
-                <button className={`cell ${active('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
+                <button className={`cell ${look('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
                   {shown('weight')}
                   {row.set && unitOf(row.set) !== unit && <small> {unitOf(row.set) === 'ladrillos' ? 'ladr.' : unitOf(row.set)}</small>}
                 </button>
               )}
-              <button className={`cell ${active('reps')}`} onClick={() => open(i, 'reps')} aria-label={`Repeticiones de la serie ${i + 1}: ${shown('reps')}`}>
+              <button className={`cell ${look('reps')}`} onClick={() => open(i, 'reps')} aria-label={`Repeticiones de la serie ${i + 1}: ${shown('reps')}`}>
                 {shown('reps')}
               </button>
               <button className="tick" onClick={() => toggle(i)} aria-pressed={!!row.set} aria-label={row.set ? `Destildar la serie ${i + 1}` : `Tildar la serie ${i + 1}`}>
