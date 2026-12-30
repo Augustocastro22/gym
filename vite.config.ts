@@ -10,6 +10,17 @@ export default defineConfig(({ command }) => ({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      workbox: {
+        // Los dibujos de los ejercicios no se bajan al instalar la app: cada uno queda guardado al verlo.
+        globIgnores: ['**/ejercicios/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && /\/ejercicios\/[^/]+\.svg$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'ejercicios', expiration: { maxEntries: 200 }, cacheableResponse: { statuses: [200] } },
+          },
+        ],
+      },
       manifest: {
         name: 'Gym',
         short_name: 'Gym',

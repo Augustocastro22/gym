@@ -869,3 +869,60 @@ details.card summary {
   min-width: 90px;
   text-align: center;
 }
+
+/* Imagen de cada ejercicio */
+.image-icon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.image-button {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.picker-row {
+  display: flex;
+  gap: 8px;
+}
+.picker-row .list-item {
+  flex: 1;
+  min-width: 0;
+}
+.exercise-figure {
+  margin: 0;
+}
+.exercise-figure img {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.exercise-figure figcaption {
+  font-size: 0.75rem;
+  text-align: center;
+}
+.exercise-figure a {
+  color: inherit;
+}
+.own-photo {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+  object-fit: contain;
+  border-radius: var(--radius);
+}
+.photo-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

@@ -1,0 +1,14 @@
+Dibujos de los ejercicios
+=========================
+
+Licencia: Creative Commons Atribución-CompartirIgual 4.0 Internacional (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Autores
+- Bryl Lim, Workout Guide: https://github.com/bryllim/workout-guide (copia aac599224bb9780305239607ef98540b7e0ce389)
+- Everkinetic, dibujos originales de las posiciones: https://github.com/everkinetic/data (CC BY-SA 4.0)
+
+Cambios: las tres posiciones de cada ejercicio están juntas en un solo archivo que se mueve, y las
+coordenadas están redondeadas para que pese menos. Los hace scripts/exercise-art.mjs.
+
+Estos archivos siguen bajo CC BY-SA 4.0. El resto de la app no forma parte de esta obra.

@@ -32,7 +32,19 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
   - Cuánto se descansa se elige al empezar el entrenamiento, o "Sin descanso" (decidido el 30/12/2026). Queda guardado para la próxima vez y se puede cambiar durante el entrenamiento. Al contador se le siguen sumando o restando 15 segundos.
 - Se puede cargar un entrenamiento de un día que ya pasó, desde el inicio (decidido el 30/12/2026). Cuenta en su fecha para la meta semanal y el avance, y no usa el descanso.
-- La app trae cargados unos 55 ejercicios típicos con los nombres que se usan en el gimnasio (press banca, curl alternado, vuelos laterales, etc.), solo de los que llevan peso. En Avance aparecen solo los que ya se hicieron (decidido el 17/12/2026).
+- La app trae cargados unos 100 ejercicios con los nombres que se usan en el gimnasio (eran 55 el 17/12/2026; el 30/12/2026 se sumaron los que faltaban de dos rutinas reales). En Avance aparecen solo los que ya se hicieron.
+  - Entraron también los de abdominales y espinales que se hacen sin peso, porque están en las rutinas: por ahora se cargan con 0 kg. Los de movilidad quedaron afuera.
+- Un ejercicio puede llamarse de varias maneras (decidido el 30/12/2026):
+  - Cada uno tiene un nombre principal y otros nombres. Con cualquiera se encuentra al buscarlo y al cargar una rutina. Por ejemplo, "Depresiones" es "Pullover en polea" y "Dorsalera" es "Jalón al pecho".
+  - Al crear uno que ya existe con otro nombre, la app pregunta si es ese.
+  - Si al revisar una rutina se elige a mano a qué ejercicio corresponde un renglón, la próxima vez se reconoce solo.
+  - Si alguien creó uno que la app ya tiene, en Avance se le ofrece cambiarle el nombre o unirlos. Nunca se hace solo. Al unir, las series y las rutinas pasan al que queda.
+  - Los que se hacen con otra carga (press banca con barra o con mancuernas) son ejercicios distintos.
+- Imagen de cada ejercicio (decidido el 30/12/2026):
+  - Los que trae la app tienen un dibujo que muestra el movimiento, salvo unos 10. Se abre con un toque desde el ejercicio, al buscarlo y en el entrenamiento.
+  - Son de Workout Guide y Everkinetic, con licencia CC BY-SA 4.0: se pueden usar nombrando a los autores, y por eso figuran debajo del dibujo.
+  - No se bajan al instalar la app. Cada uno queda guardado la primera vez que se mira.
+  - A cualquier ejercicio se le puede agregar una foto propia, sacada en el momento o elegida, al crearlo o después. Se achica en el celular, se guarda ahí y se sube a la nube en una carpeta privada. Una foto no viaja al compartir una rutina.
 - No hay rutina fija: los ejercicios cambian de una vez a otra.
 - Lo habitual son 4 series por ejercicio, pero a veces se hacen menos series o menos repeticiones.
 - La app se usa solo en el celular (decidido el 17/12/2026). Tiene que poder usarse con una mano y cargar una serie en pocos toques.
@@ -48,7 +60,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - El avance se ve por ejercicio, en dos partes (decidido el 17/12/2026):
   - Historial con el detalle de cada día: fecha, peso y repeticiones de cada serie (por ejemplo, 40 kg × 10 / 10 / 8 / 6).
   - Gráfico del volumen de cada día (suma de peso × repeticiones de todas las series), para ver la tendencia.
-- Todos los ejercicios llevan peso. No hace falta un caso para ejercicios sin peso como las dominadas (decidido el 17/12/2026).
+- La carga está pensada para ejercicios con peso, sin un caso aparte para los que no llevan (decidido el 17/12/2026). Desde el 30/12/2026 hay algunos sin peso en la lista, que se cargan con 0 kg: ver "Por decidir".
 - En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
 - Cada ejercicio es de mancuernas, barra, ladrillos o discos, con su dibujo al lado, y se cambia tocando el dibujo (decidido el 30/12/2026).
   - En los de ladrillos (máquinas y poleas, por ejemplo el peck deck) se anota la cantidad de ladrillos en vez de los kg.
@@ -105,4 +117,5 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 ## Por decidir
 
 1. **Pantalla para usar una rutina:** hoy es la misma que la de agregar ejercicios sueltos, y tendría que ser mejor (pedido el 30/12/2026). Hay que ver el diseño antes de hacerla.
-2. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.
+2. **Ejercicios sin peso o por tiempo** (plancha, abdominales): hoy se cargan con 0 kg y repeticiones. Convendría verlo junto con el diseño del punto 1.
+3. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.

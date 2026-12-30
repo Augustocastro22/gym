@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { appUrl } from '../router';
 import { SUPABASE_KEY, SUPABASE_URL } from './cloudConfig';
 import { SYNCED_KINDS, getMeta, setMeta, syncedTable, type Kind } from './db';
+import { downloadPhoto, syncPhotos, type PhotoRemote } from './photoSync';
 import { applyingRemote, claimPhone, syncOnce, type PulledRow, type Remote } from './sync';
 
 export type CloudStatus = 'off' | 'loading' | 'signed-out' | 'syncing' | 'synced' | 'offline' | 'error';
@@ -75,6 +76,33 @@ const remote: Remote = {
   },
 };
 
+/** Las fotos van en Storage, en una carpeta por usuario (ver supabase/schema.sql). */
+const PHOTO_BUCKET = 'exercise-photos';
+
+function photoRemote(user: string): PhotoRemote {
+  const bucket = client!.storage.from(PHOTO_BUCKET);
+  const path = (id: string) => `${user}/${id}.jpg`;
+  return {
+    async upload(id, bytes, type) {
+      const { error } = await bucket.upload(path(id), bytes, { contentType: type });
+      if (error && !/already exists/i.test(error.message)) throw error;
+    },
+    async download(id) {
+      const { data, error } = await bucket.download(path(id));
+      return error ? null : { bytes: await data.arrayBuffer(), type: data.type || 'image/jpeg' };
+    },
+    async remove(id) {
+      const { error } = await bucket.remove([path(id)]);
+      if (error) throw error;
+    },
+  };
+}
+
+/** Baja la foto de un ejercicio que se agregó en otro celular. */
+export async function fetchPhoto(id: string): Promise<boolean> {
+  return client && userId ? downloadPhoto(photoRemote(userId), id) : false;
+}
+
 const offlineError = (msg: string) => /fetch|network|load failed/i.test(msg) || !navigator.onLine;
 
 function syncError(e: unknown): string {
@@ -134,6 +162,8 @@ async function syncAs(id: string): Promise<void> {
   setState({ status: 'syncing', error: undefined });
   try {
     await syncOnce(remote, id);
+    // Una foto que no sube no es un error de la sincronización: queda para la próxima.
+    await syncPhotos(photoRemote(id));
     await setMeta('sync:lastSyncAt', new Date().toISOString());
     if (userId === id) setState({ status: 'synced' });
   } catch (e) {

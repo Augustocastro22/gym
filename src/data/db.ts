@@ -4,8 +4,9 @@
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
 import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit, type WeightUnit } from './equipment';
+import { betterName, matchExercise } from '../lib/matchExercise';
 import type { SharedItem, SharedRoutine } from '../lib/shareLink';
-import { DEFAULT_COMBOS, DEFAULT_EXERCISES, seedId } from './defaults';
+import { CATALOG, DEFAULT_COMBOS, otherNames, seedId, type CatalogEntry } from './defaults';
 import {
   LEGACY_DAY_TYPES,
   sameGroups,
@@ -21,6 +22,14 @@ import {
   type WorkoutSet,
 } from './types';
 
+/** Foto propia de un ejercicio. No va con los demás registros: la sube y la baja photoSync.ts. */
+export interface Photo {
+  id: string;
+  type: string;
+  bytes?: ArrayBuffer; // falta en las que solo quedan para avisarle a la nube que las borre
+  pending: '' | 'subir' | 'borrar';
+}
+
 interface Meta {
   key: string;
   value: string;
@@ -33,6 +42,7 @@ class GymDB extends Dexie {
   weekGoals!: Table<WeekGoal, string>;
   combos!: Table<Combo, string>;
   routines!: Table<Routine, string>;
+  photos!: Table<Photo, string>;
   meta!: Table<Meta, string>;
 
   constructor() {
@@ -58,6 +68,8 @@ class GymDB extends Dexie {
       );
     // Versión 3: rutinas guardadas.
     this.version(3).stores({ routines: 'id, updatedAt' });
+    // Versión 4: fotos propias de los ejercicios.
+    this.version(4).stores({ photos: 'id, pending' });
   }
 }
 
@@ -146,7 +158,171 @@ export async function renameExercise(id: string, name: string): Promise<void> {
   const exercise = await db.exercises.get(id);
   if (!clean || !exercise) return;
   // Con qué se hace no cambia por cambiarle el nombre.
-  await db.exercises.update(id, { name: clean, equipment: equipmentOf(exercise), updatedAt: now() });
+  // El nombre viejo queda como otro nombre, para que se siga encontrando.
+  const aliases = withAliases(exercise.aliases, [exercise.name], clean);
+  await db.exercises.update(id, { name: clean, aliases, equipment: equipmentOf(exercise), updatedAt: now() });
+}
+
+/** Suma otros nombres sin repetir, y sin el que ya es el principal. */
+function withAliases(current: string[] | undefined, added: string[], name: string): string[] {
+  const seen = new Set([seedId(name)]);
+  return [...(current ?? []), ...added].filter((a) => !seen.has(seedId(a)) && seen.add(seedId(a)));
+}
+
+/**
+ * Recuerda que "name" es este ejercicio, para la próxima rutina que lo nombre así.
+ * Si antes se había aprendido para otro, deja de serlo.
+ */
+export async function learnName(exerciseId: string, name: string): Promise<void> {
+  const clean = name.trim().replace(/\s+/g, ' ');
+  // Con tantos números es un renglón mal separado ("Banco plano 4 12-12-10-10"), no un nombre.
+  if ((clean.match(/\d/g) ?? []).length > 4) return;
+  await db.transaction('rw', db.exercises, async () => {
+    const list = await listExercises();
+    const exercise = list.find((e) => e.id === exerciseId);
+    if (!clean || !exercise || matchExercise(clean, list)?.id === exerciseId) return;
+    const key = seedId(clean);
+    // Es el nombre de otro ejercicio: se lo cambió a propósito por este, no son el mismo.
+    if (list.some((e) => seedId(e.name) === key)) return;
+    const t = now();
+    for (const e of list) {
+      if (e.id === exerciseId) await db.exercises.update(e.id, { aliases: withAliases(e.aliases, [clean], e.name), updatedAt: t });
+      else if (e.aliases?.some((a) => seedId(a) === key))
+        await db.exercises.update(e.id, { aliases: e.aliases.filter((a) => seedId(a) !== key), updatedAt: t });
+    }
+  });
+}
+
+// ---------- Ejercicios repetidos ----------
+
+/** Pasa las series y las rutinas de un ejercicio a otro. Se llama dentro de una transacción. */
+async function moveHistory(fromId: string, intoId: string): Promise<void> {
+  const t = now();
+  const moved = await db.sets.where('exerciseId').equals(fromId).filter(alive).toArray();
+  for (const s of moved) await db.sets.update(s.id, { exerciseId: intoId, updatedAt: t });
+  // Si un día se hicieron los dos, las series quedan numeradas en el orden en que se cargaron.
+  for (const workoutId of new Set(moved.map((s) => s.workoutId))) {
+    const day = (await setsForWorkout(workoutId)).filter((s) => s.exerciseId === intoId);
+    for (const [i, s] of day.entries()) if (s.order !== i + 1) await db.sets.update(s.id, { order: i + 1, updatedAt: t });
+  }
+  for (const r of await listRoutines()) {
+    if (!r.items.some((i) => i.exerciseId === fromId)) continue;
+    const seen = new Set<string>();
+    const items = r.items
+      .map((i) => (i.exerciseId === fromId ? { ...i, exerciseId: intoId } : i))
+      .filter((i) => i.exerciseId !== intoId || (!seen.has(intoId) && seen.add(intoId)));
+    await db.routines.update(r.id, { items, updatedAt: t });
+  }
+}
+
+/** Une dos ejercicios que son el mismo: todo pasa a `intoId` y el otro queda borrado, sin perder series. */
+export async function mergeExercises(fromId: string, intoId: string): Promise<void> {
+  if (fromId === intoId) return;
+  await db.transaction('rw', [db.exercises, db.sets, db.routines, db.photos], async () => {
+    const [from, into] = await db.exercises.bulkGet([fromId, intoId]);
+    if (!from || !into || from.deleted || into.deleted) return;
+    await moveHistory(fromId, intoId);
+    const t = now();
+    if (from.photoId && into.photoId) await dropPhoto(from.photoId);
+    await db.exercises.update(intoId, {
+      aliases: withAliases(into.aliases, [from.name, ...(from.aliases ?? [])], into.name),
+      ...(from.photoId && !into.photoId ? { photoId: from.photoId } : {}),
+      ...(from.plateWeight && !into.plateWeight ? { plateWeight: from.plateWeight, plateUnit: from.plateUnit } : {}),
+      updatedAt: t,
+    });
+    await db.exercises.update(fromId, { deleted: 1, mergedInto: intoId, photoId: undefined, updatedAt: t });
+  });
+}
+
+/**
+ * Se llama después de bajar de la nube:
+ * - lo que otro celular cargó en un ejercicio que acá ya se había unido (o al revés) pasa al que quedó;
+ * - si un celular nuevo cargó un ejercicio de la app que la persona ya tenía creado con el mismo nombre,
+ *   queda el de la persona. Solo si el otro no se usó nunca.
+ */
+export async function tidyExercises(): Promise<void> {
+  await db.transaction('rw', [db.exercises, db.sets, db.routines], async () => {
+    const all = await db.exercises.toArray();
+    const byId = new Map(all.map((e) => [e.id, e]));
+    const used = new Set<unknown>(await db.sets.orderBy('exerciseId').uniqueKeys());
+    const inRoutine = new Set((await listRoutines()).flatMap((r) => r.items.map((i) => i.exerciseId)));
+    for (const e of all) {
+      if (!e.mergedInto || !(used.has(e.id) || inRoutine.has(e.id))) continue;
+      const seen = new Set([e.id]);
+      let target = byId.get(e.mergedInto);
+      while (target?.mergedInto && !seen.has(target.id)) {
+        seen.add(target.id);
+        target = byId.get(target.mergedInto);
+      }
+      if (target && !target.deleted) await moveHistory(e.id, target.id);
+    }
+    const own = new Map(all.filter((e) => alive(e) && !e.id.startsWith('seed-')).map((e) => [normalize(e.name), e]));
+    for (const e of all) {
+      const twin = own.get(normalize(e.name));
+      if (!twin || e.deleted || e.updatedAt !== SEED_DATE || used.has(e.id) || inRoutine.has(e.id)) continue;
+      await db.exercises.update(e.id, { deleted: 1, mergedInto: twin.id, updatedAt: now() });
+    }
+  });
+}
+
+export interface NameSuggestion {
+  /** El que creó la persona. */
+  exercise: Exercise;
+  /** Cómo lo llama la app. */
+  entry: CatalogEntry;
+  /** El de la app, si también está: hay que unirlos. Si no, alcanza con renombrar. */
+  existing?: Exercise;
+}
+
+/** Ejercicios creados por la persona que la app ya conoce con otro nombre. */
+export async function nameSuggestions(): Promise<NameSuggestion[]> {
+  const list = await listExercises();
+  return list.flatMap((exercise) => {
+    if (exercise.nameChecked) return [];
+    const entry = betterName(exercise);
+    if (!entry) return [];
+    const existing =
+      list.find((e) => e.id === entry.id) ?? list.find((e) => e.id !== exercise.id && normalize(e.name) === normalize(entry.name));
+    return [{ exercise, entry, existing }];
+  });
+}
+
+export async function acceptSuggestion({ exercise, entry, existing }: NameSuggestion): Promise<void> {
+  if (existing) await mergeExercises(exercise.id, existing.id);
+  else await renameExercise(exercise.id, entry.name);
+}
+
+/** "No es el mismo": no se vuelve a preguntar, y el de la app se carga si se había salteado. */
+export async function rejectSuggestion({ exercise, entry }: NameSuggestion): Promise<void> {
+  await db.transaction('rw', db.exercises, async () => {
+    await db.exercises.update(exercise.id, { nameChecked: 1, updatedAt: now() });
+    if (!(await db.exercises.get(entry.id))) await db.exercises.add(seedExercise(entry));
+  });
+}
+
+// ---------- Fotos propias ----------
+
+/** La foto deja de usarse acá. Si ya estaba en la nube, queda anotado que hay que borrarla. */
+async function dropPhoto(id: string): Promise<void> {
+  const photo = await db.photos.get(id);
+  if (photo?.pending === 'subir') await db.photos.delete(id);
+  else await db.photos.put({ id, type: photo?.type ?? 'image/jpeg', pending: 'borrar' });
+}
+
+export function getPhoto(id: string): Promise<Photo | undefined> {
+  return db.photos.get(id);
+}
+
+/** Pone o cambia la foto de un ejercicio; con null la saca. Cada foto tiene su id y no cambia más. */
+export async function setPhoto(exerciseId: string, photo: Pick<Photo, 'bytes' | 'type'> | null): Promise<void> {
+  await db.transaction('rw', [db.exercises, db.photos], async () => {
+    const exercise = await db.exercises.get(exerciseId);
+    if (!exercise) return;
+    if (exercise.photoId) await dropPhoto(exercise.photoId);
+    const photoId = photo ? newId() : undefined;
+    if (photo && photoId) await db.photos.add({ id: photoId, type: photo.type, bytes: photo.bytes, pending: 'subir' });
+    await db.exercises.update(exerciseId, { photoId, updatedAt: now() });
+  });
 }
 
 export async function setEquipment(id: string, equipment: Equipment): Promise<void> {
@@ -284,11 +460,16 @@ export async function routineToShare(id: string): Promise<SharedRoutine | undefi
   return { key: shareKey(routine), name: routine.name, groups: routine.groups, items };
 }
 
-/** El ejercicio propio que corresponde: el del mismo nombre o, si cambió de nombre en algún celular, el original. */
+/** El ejercicio propio que corresponde: el del mismo nombre; si cambió de nombre en algún celular, el original; o el que se llama así de otra forma. */
 function findShared(item: SharedItem, own: Exercise[]): Exercise | undefined {
   const name = normalize(item.name);
   const seed = item.seed ?? seedId(item.name);
-  return own.find((e) => normalize(e.name) === name) ?? own.find((e) => e.id === seed);
+  const key = seedId(item.name);
+  return (
+    own.find((e) => normalize(e.name) === name) ??
+    own.find((e) => e.id === seed) ??
+    own.find((e) => otherNames(e).some((n) => seedId(n) === key))
+  );
 }
 
 export interface SharedPreview {
@@ -349,14 +530,21 @@ export async function deleteCombo(id: string): Promise<void> {
 
 // ---------- Datos que trae la app ----------
 
-const SEED_VERSION = '1';
+// Subirla cuando se agregan ejercicios a defaults.ts. Versión 2 (30/12/2026): los de rutinas reales.
+const SEED_VERSION = '2';
+const COMBOS_VERSION = '1';
 // Fecha fija y vieja: así, al sincronizar un celular nuevo, lo que trae la app nunca pisa
 // un ejercicio o una combinación que ya se cambió o se borró en otro.
 const SEED_DATE = '2026-01-01T00:00:00.000Z';
 
+function seedExercise({ id, name, group, equipment }: CatalogEntry): Exercise {
+  return { id, createdAt: SEED_DATE, updatedAt: SEED_DATE, deleted: 0, name, group, ...(equipment ? { equipment } : {}) };
+}
+
 /**
  * Carga los ejercicios típicos y las combinaciones de siempre la primera vez que se abre la app.
- * No duplica ejercicios que ya existan con el mismo nombre, y no vuelve a cargar nada que se haya borrado.
+ * No duplica ejercicios que ya existan con el mismo nombre, ni con otro que la app reconozca (ese se ofrece
+ * renombrar: ver nameSuggestions), y no vuelve a cargar nada que se haya borrado.
  */
 export async function ensureDefaults(): Promise<void> {
   await db.transaction('rw', [db.exercises, db.combos, db.meta], async () => {
@@ -364,17 +552,14 @@ export async function ensureDefaults(): Promise<void> {
       const existing = await db.exercises.toArray();
       const names = new Set(existing.map((e) => normalize(e.name)));
       const ids = new Set(existing.map((e) => e.id));
-      const t = SEED_DATE;
-      for (const [group, list] of Object.entries(DEFAULT_EXERCISES) as [MuscleGroup, string[]][]) {
-        for (const name of list) {
-          const id = seedId(name);
-          if (ids.has(id) || names.has(normalize(name))) continue;
-          await db.exercises.add({ id, createdAt: t, updatedAt: t, deleted: 0, name, group });
-        }
+      const known = new Set(existing.filter((e) => alive(e) && !e.nameChecked).map((e) => betterName(e)?.id));
+      for (const entry of CATALOG) {
+        if (ids.has(entry.id) || known.has(entry.id) || names.has(normalize(entry.name))) continue;
+        await db.exercises.add(seedExercise(entry));
       }
       await setMeta('seed:exercises', SEED_VERSION);
     }
-    if ((await getMeta('seed:combos')) !== SEED_VERSION) {
+    if ((await getMeta('seed:combos')) !== COMBOS_VERSION) {
       const existing = await db.combos.toArray();
       const t = SEED_DATE;
       for (const [i, groups] of DEFAULT_COMBOS.entries()) {
@@ -382,7 +567,7 @@ export async function ensureDefaults(): Promise<void> {
         if (existing.some((c) => c.id === id || sameGroups(c.groups, groups))) continue;
         await db.combos.add({ id, createdAt: t, updatedAt: t, deleted: 0, groups: sortGroups(groups), order: i });
       }
-      await setMeta('seed:combos', SEED_VERSION);
+      await setMeta('seed:combos', COMBOS_VERSION);
     }
   });
 }

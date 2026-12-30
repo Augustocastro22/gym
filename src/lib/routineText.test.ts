@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_EXERCISES } from '../data/defaults';
-import type { MuscleGroup } from '../data/types';
+import { CATALOG } from '../data/defaults';
 import { guessGroup, matchExercise } from './matchExercise';
 import { firstReps, isHeader, parseLine, parseRoutineText } from './routineText';
 
@@ -90,9 +89,7 @@ basura OCR !!
 });
 
 describe('reconocer el ejercicio', () => {
-  const all = Object.entries(DEFAULT_EXERCISES).flatMap(([group, names]) =>
-    names.map((name) => ({ id: name, name, group: group as MuscleGroup })),
-  );
+  const all = CATALOG;
   const cases: [string, string | null][] = [
     ['Press banca', 'Press banca con barra'],
     ['press bca plano', 'Press banca con barra'],
@@ -106,7 +103,7 @@ describe('reconocer el ejercicio', () => {
     ['Sentadilla', 'Sentadilla con barra'],
     ['Prcss militar', 'Press militar con barra'],
     ['Camilla isquios', 'Camilla de isquiotibiales'],
-    ['Patada de burro en máquina', null],
+    ['Patada de burro en máquina', 'Patada de glúteo en máquina'],
     ['Ejercicio raro', null],
   ];
   for (const [name, expected] of cases) {
@@ -114,6 +111,78 @@ describe('reconocer el ejercicio', () => {
       expect(matchExercise(name, all)?.name ?? null).toBe(expected);
     });
   }
+
+  // Renglones de rutinas reales (30/12/2026).
+  const real: [string, string][] = [
+    ['Banco plano con barra', 'Press banca con barra'],
+    ['Press inclinado con manc', 'Press inclinado con mancuernas'],
+    ['Inclinado Hammer', 'Press inclinado Hammer'],
+    ['Aperturas en declinado', 'Aperturas declinadas con mancuernas'],
+    ['Curl con barra W', 'Curl con barra Z'],
+    ['Curl con soga polea', 'Curl martillo en polea con soga'],
+    ['Curl alternado con manc', 'Curl alternado con mancuernas'],
+    ['Abd bisagra', 'Abdominales bisagra'],
+    ['Twist', 'Giros rusos con disco'],
+    ['Sentadilla con barra', 'Sentadilla con barra'],
+    ['Prensa', 'Prensa'],
+    ['Sillón de cuádriceps', 'Sillón de cuádriceps'],
+    ['Peso muerto con barra', 'Peso muerto'],
+    ['Camilla de Isquios', 'Camilla de isquiotibiales'],
+    ['Curl femoral', 'Curl femoral sentado'],
+    ['Máquina de coser', 'Gemelos sentado'],
+    ['Abd colgados', 'Elevación de piernas colgado'],
+    ['Plancha', 'Plancha'],
+    ['Dorsalera al pecho', 'Jalón al pecho'],
+    ['Depresiones en polea', 'Pullover en polea'],
+    ['Remo Hammer prono', 'Remo Hammer'],
+    ['Doble serrucho 30°', 'Remo con mancuernas en banco inclinado'],
+    ['Extensión con barra', 'Tríceps en polea con barra'],
+    ['Press francés con W', 'Press francés'],
+    ['Ext con soga tras nuca', 'Tríceps en polea tras nuca'],
+    ['Abd cortos', 'Abdominales cortos'],
+    ['Espinales', 'Espinales'],
+    ['Press frontal con manc', 'Press de hombros con mancuernas'],
+    ['Vuelo frontal alternado', 'Vuelos frontales'],
+    ['Vuelos laterales', 'Vuelos laterales'],
+    ['Vuelo lateral con rotación', 'Vuelos laterales con rotación'],
+    ['Posteriores con soga', 'Face pull'],
+    ['Remo al mentón', 'Remo al mentón'],
+    ['Abd acordeón', 'Abdominales acordeón'],
+    ['Toque de talón', 'Toque de talones'],
+    ['PLANCHA VENTRAL', 'Plancha'],
+    ['ABDOMINAL A 1 PIERNA', 'Abdominales a una pierna'],
+    ['BIRD DOG', 'Bird dog'],
+    ['DOMINADAS AUSTRALIANAS', 'Dominadas australianas'],
+    ['BOX SQUAT', 'Sentadilla al cajón'],
+    ['PRESS INCLINADO CON MANCUERNAS', 'Press inclinado con mancuernas'],
+    ['CAMILLA DE FEMORALES', 'Camilla de isquiotibiales'],
+    ['VUELOS LATERALES CON MANCUERNAS', 'Vuelos laterales'],
+    ['GLúTEO EN MáQUINA', 'Patada de glúteo en máquina'],
+    // Otros nombres comunes
+    ['Elevaciones laterales', 'Vuelos laterales'],
+    ['Mariposa', 'Peck deck'],
+    ['Polea al pecho', 'Jalón al pecho'],
+    ['Zancadas con manc', 'Estocadas con mancuernas'],
+    ['Remo Gironda', 'Remo en polea baja'],
+    ['Rompecráneos', 'Press francés'],
+    ['Pantorrillas en máquina', 'Gemelos en máquina'],
+    ['Alternado banco inclinado', 'Curl alternado en banco inclinado'],
+    ['Remmo Hammer', 'Remo Hammer'],
+  ];
+  for (const [name, expected] of real) {
+    it(`rutina real: ${name}`, () => {
+      expect(matchExercise(name, all)?.name).toBe(expected);
+    });
+  }
+
+  it('la movilidad no se confunde con un ejercicio', () => {
+    for (const name of ['Angelito boca arriba', 'Cadera 90/90', 'Rodilla']) expect(matchExercise(name, all)).toBeNull();
+  });
+
+  it('lo que enseñó la persona gana sobre lo que trae la app', () => {
+    const mine = all.map((e) => (e.name === 'Camilla de isquiotibiales' ? { ...e, aliases: ['Curl femoral'] } : e));
+    expect(matchExercise('curl femoral', mine)?.name).toBe('Camilla de isquiotibiales');
+  });
 
   it('adivina el grupo de un ejercicio nuevo', () => {
     expect(guessGroup('Curl araña')).toBe('biceps');

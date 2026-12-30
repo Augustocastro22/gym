@@ -65,6 +65,10 @@ export interface Exercise extends Base {
   weightUnit?: WeightUnit; // en qué se anota el peso; si falta, kg: usar unitFor()
   plateWeight?: number; // cuánto pesa cada ladrillo de la máquina, si se sabe
   plateUnit?: WeightUnit; // unidad de plateWeight; si falta, kg
+  aliases?: string[]; // otros nombres aprendidos en la app; los que ya se conocen están en defaults.ts: usar otherNames()
+  photoId?: string; // foto propia (tabla photos en el celular, Storage en la nube)
+  mergedInto?: string; // se unió con otro ejercicio: el id del que quedó
+  nameChecked?: 1; // la persona dijo que su nombre está bien así: no volver a sugerir
 }
 
 export interface Workout extends Base {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { EquipmentIcon } from '../components/EquipmentIcon';
 import { EquipmentSheet } from '../components/EquipmentSheet';
+import { ExerciseImageButton } from '../components/ExerciseImage';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { GroupChips } from '../components/GroupChips';
 import { RestPicker, useRestSeconds } from '../components/RestPicker';
@@ -303,6 +304,7 @@ function ExerciseBlock({
             {done && ' ✓'}
           </span>
         </button>
+        {expanded && <ExerciseImageButton exercise={exercise} />}
       </div>
       {changing && <EquipmentSheet exercise={exercise} onClose={() => setChanging(false)} />}
 
