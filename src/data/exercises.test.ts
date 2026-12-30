@@ -55,7 +55,7 @@ describe('catálogo', () => {
   });
 
   it('cada dibujo existe, nombra al autor y no sobra ninguno', () => {
-    const arts = CATALOG.flatMap((e) => (e.art ? [`${e.art}.svg`] : []));
+    const arts = CATALOG.flatMap((e) => (e.art ? [`${e.art}.svg`, `${e.art}.mini.svg`] : []));
     for (const a of arts) {
       expect(existsSync(`public/ejercicios/${a}`), a).toBe(true);
       expect(readFileSync(`public/ejercicios/${a}`, 'utf8')).toContain('CC BY-SA 4.0');

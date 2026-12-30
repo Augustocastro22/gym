@@ -17,7 +17,7 @@ export default defineConfig(({ command }) => ({
           {
             urlPattern: ({ sameOrigin, url }) => sameOrigin && /\/ejercicios\/[^/]+\.svg$/.test(url.pathname),
             handler: 'CacheFirst',
-            options: { cacheName: 'ejercicios', expiration: { maxEntries: 200 }, cacheableResponse: { statuses: [200] } },
+            options: { cacheName: 'ejercicios', expiration: { maxEntries: 300 }, cacheableResponse: { statuses: [200] } },
           },
         ],
       },

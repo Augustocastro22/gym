@@ -102,6 +102,12 @@ for (const slug of slugs) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="#fff"><!-- ${CREDIT} --><style>${STYLE}</style>` +
     `<g class="a">${frame(slug, 1)}</g><g class="b">${frame(slug, 2)}</g><g class="c">${frame(slug, 3)}</g></svg>\n`;
   writeFileSync(join(out, `${slug}.svg`), svg);
+  // La miniatura: solo la primera posición, quieta.
+  const credit = CREDIT.replace('tres posiciones en un archivo', 'solo la primera posición');
+  writeFileSync(
+    join(out, `${slug}.mini.svg`),
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="#fff"><!-- ${credit} --><g>${frame(slug, 1)}</g></svg>\n`,
+  );
   total += svg.length;
 }
 console.log(`${slugs.length} dibujos, ${Math.round(total / 1024)} KB en total, ${Math.round(total / slugs.length / 1024)} KB cada uno`);

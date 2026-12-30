@@ -29,7 +29,12 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Si ya la tenía guardada, avisa en vez de duplicarla. Si la suya cambió, puede guardar también la del enlace.
   - Si no tiene la cuenta abierta, primero entra y después ve la rutina (se la espera hasta un día).
   - En iPhone el enlace abre el navegador y no la app de la pantalla de inicio. Hay que entrar ahí con el mismo usuario y guardarla: llega sola a la app por la nube.
-- Se puede editar una serie ya cargada tocándola (decidido el 18/12/2026).
+- Pantalla de entrenamiento (decidido el 30/12/2026), la misma con rutina o sin ella:
+  - Cada ejercicio es una tabla sin recuadros: serie, lo de la última vez, peso, repeticiones y un tilde. Al tildar se guarda la serie y el renglón queda verde; al destildar se borra.
+  - Los números ya vienen puestos. Al tocar uno se abre un teclado propio para escribir el valor exacto, sumar o restar, y pasar de kg a lb. El peso nuevo pasa a las series que faltan.
+  - Están todos los ejercicios a la vista: se puede tildar en cualquiera. Lo naranja marca la serie que toca.
+  - Dos o más ejercicios se pueden intercalar desde los tres puntos: la app lleva de uno al otro y el descanso arranca al completar la vuelta.
+  - Al lado del nombre va el dibujo quieto del ejercicio (o la foto propia); al tocarlo se abre en grande.
 - Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
   - Cuánto se descansa se elige al empezar el entrenamiento, o "Sin descanso" (decidido el 30/12/2026). Queda guardado para la próxima vez y se puede cambiar durante el entrenamiento. Al contador se le siguen sumando o restando 15 segundos.
 - Se puede cargar un entrenamiento de un día que ya pasó, desde el inicio (decidido el 30/12/2026). Cuenta en su fecha para la meta semanal y el avance, y no usa el descanso.
@@ -117,6 +122,5 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-1. **Pantalla para usar una rutina:** hoy es la misma que la de agregar ejercicios sueltos, y tendría que ser mejor (pedido el 30/12/2026). Hay que ver el diseño antes de hacerla.
-2. **Ejercicios sin peso o por tiempo** (plancha, abdominales): hoy se cargan con 0 kg y repeticiones. Convendría verlo junto con el diseño del punto 1.
-3. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.
+1. **Ejercicios sin peso o por tiempo** (plancha, abdominales): hoy se cargan con 0 kg y repeticiones.
+2. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.

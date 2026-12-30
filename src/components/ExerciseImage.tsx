@@ -3,8 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { fetchPhoto } from '../data/cloud';
 import { getPhoto, setPhoto } from '../data/db';
 import { catalogOf } from '../data/defaults';
+import { equipmentOf } from '../data/equipment';
 import type { Exercise } from '../data/types';
 import { shrinkPhoto } from '../lib/photo';
+import { EquipmentIcon } from './EquipmentIcon';
 import { Sheet } from './Sheet';
 
 /** Dirección del dibujo de un ejercicio de los que trae la app, si tiene. */
@@ -32,6 +34,29 @@ export function ExerciseImageButton({ exercise }: { exercise: Exercise }) {
     <>
       <button className="image-button" onClick={() => setOpen(true)} aria-label={`Ver la imagen de ${exercise.name}`}>
         <ImageIcon />
+      </button>
+      {open && <ExerciseImageSheet exercise={exercise} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** La imagen en chico: la foto propia, el dibujo quieto o, si no hay o no se pudo bajar, con qué se hace. Al tocarla se abre. */
+export function ExerciseThumb({ exercise }: { exercise: Exercise }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const photoId = exercise.photoId;
+  const photo = useLiveQuery(async () => (photoId ? await getPhoto(photoId) : undefined), [photoId]);
+  const art = artUrl(exercise);
+  return (
+    <>
+      <button className="thumb" onClick={() => setOpen(true)} aria-label={`Ver la imagen de ${exercise.name}`}>
+        {photo?.bytes ? (
+          <BytesImage bytes={photo.bytes} type={photo.type} alt="" />
+        ) : art && !failed ? (
+          <img src={art.replace('.svg', '.mini.svg')} alt="" onError={() => setFailed(true)} />
+        ) : (
+          <EquipmentIcon type={equipmentOf(exercise)} size={30} />
+        )}
       </button>
       {open && <ExerciseImageSheet exercise={exercise} onClose={() => setOpen(false)} />}
     </>
