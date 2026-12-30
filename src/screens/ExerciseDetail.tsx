@@ -4,10 +4,10 @@ import { LineChart } from '../components/Chart';
 import { EquipmentIcon } from '../components/EquipmentIcon';
 import { EquipmentSheet } from '../components/EquipmentSheet';
 import { getExercise, renameExercise, setsForExercise } from '../data/db';
-import { EQUIPMENT, equipmentOf, unitFor, unitOf } from '../data/equipment';
+import { EQUIPMENT, equipmentOf, unitFor } from '../data/equipment';
 import { groupLabel } from '../data/types';
 import { formatShort } from '../lib/dates';
-import { formatWeight, groupByDate, summarizeSets } from '../lib/stats';
+import { formatLoad, formatWeight, groupByDate, kgEquivalent, summarizeSets, volumeByDay } from '../lib/stats';
 import { back } from '../router';
 
 export function ExerciseDetail({ id }: { id: string }) {
@@ -20,10 +20,7 @@ export function ExerciseDetail({ id }: { id: string }) {
 
   const days = groupByDate(sets);
   const equipment = equipmentOf(exercise);
-  const unit = unitFor(equipment);
-  // Kilos y ladrillos no se pueden comparar: el gráfico usa solo la unidad del ejercicio.
-  const sameUnit = sets.filter((s) => unitOf(s) === unit);
-  const points = [...groupByDate(sameUnit)].reverse().map((d) => ({ date: d.date, value: d.volume }));
+  const { unit, points, left } = volumeByDay(sets, unitFor(exercise));
 
   async function rename() {
     const name = prompt('Nuevo nombre del ejercicio', exercise!.name);
@@ -49,15 +46,16 @@ export function ExerciseDetail({ id }: { id: string }) {
         <span className="with-icon">
           <EquipmentIcon type={equipment} />
           {EQUIPMENT.find((e) => e.id === equipment)!.label}
+          {equipment === 'ladrillos' && exercise.plateWeight && ` de ${formatLoad(exercise.plateWeight, exercise.plateUnit ?? 'kg')}`}
         </span>
         <span className="link small">Cambiar</span>
       </button>
 
       <section className="card">
         <h2 className="section-title">Volumen por día</h2>
-        <p className="muted small">Suma de {unit === 'kg' ? 'peso' : 'ladrillos'} × repeticiones de todas las series.</p>
+        <p className="muted small">Suma de {unit === 'kg' ? 'kilos' : 'ladrillos'} × repeticiones de todas las series.</p>
         <LineChart points={points} unit={unit} />
-        {sameUnit.length < sets.length && (
+        {left > 0 && (
           <button className="link small" onClick={() => setChanging(true)}>
             Hay series en {unit === 'kg' ? 'ladrillos' : 'kg'} que no entran en el gráfico. ¿Corregirlas?
           </button>
@@ -71,7 +69,10 @@ export function ExerciseDetail({ id }: { id: string }) {
           {days.map((d) => (
             <li key={d.date} className="history-item">
               <span className="muted small">{formatShort(d.date)}</span>
-              <span>{summarizeSets(d.sets)}</span>
+              <span>
+                {summarizeSets(d.sets)}
+                {kgEquivalent(d.sets) && <span className="muted small"> ({kgEquivalent(d.sets)})</span>}
+              </span>
               <span className="muted small">
                 {d.sets.length} {d.sets.length === 1 ? 'serie' : 'series'}
                 {d.unit && ` · volumen ${formatWeight(Math.round(d.volume))}${d.unit === 'kg' ? ' kg' : ''}`}

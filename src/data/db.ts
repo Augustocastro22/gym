@@ -3,7 +3,7 @@
 
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
-import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit } from './equipment';
+import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit, type WeightUnit } from './equipment';
 import { DEFAULT_COMBOS, DEFAULT_EXERCISES, seedId } from './defaults';
 import {
   LEGACY_DAY_TYPES,
@@ -150,6 +150,21 @@ export async function renameExercise(id: string, name: string): Promise<void> {
 
 export async function setEquipment(id: string, equipment: Equipment): Promise<void> {
   await db.exercises.update(id, { equipment, updatedAt: now() });
+}
+
+/** Kilos o libras para las próximas series del ejercicio. Lo ya cargado no cambia. */
+export async function setWeightUnit(id: string, weightUnit: WeightUnit): Promise<void> {
+  await db.exercises.update(id, { weightUnit, updatedAt: now() });
+}
+
+/** Cuánto pesa cada ladrillo, para las próximas series (null: no se sabe). Lo ya cargado no cambia. */
+export async function setPlate(id: string, weight: number | null, unit: WeightUnit): Promise<void> {
+  const known = weight !== null && weight > 0;
+  await db.exercises.update(id, {
+    plateWeight: known ? weight : undefined,
+    plateUnit: known ? unit : undefined,
+    updatedAt: now(),
+  });
 }
 
 export { normalize as normalizeName };
@@ -326,22 +341,56 @@ export async function addSet(workout: Workout, exerciseId: string, weight: numbe
   const sameExercise = (await setsForWorkout(workout.id)).filter((s) => s.exerciseId === exerciseId);
   const order = sameExercise.reduce((max, s) => Math.max(max, s.order), 0) + 1;
   const exercise = await db.exercises.get(exerciseId);
-  const unit = exercise ? unitFor(equipmentOf(exercise)) : 'kg';
-  const set: WorkoutSet = { ...base(), workoutId: workout.id, exerciseId, date: workout.date, order, weight, unit, reps };
+  const unit = exercise ? unitFor(exercise) : 'kg';
+  const set: WorkoutSet = {
+    ...base(),
+    workoutId: workout.id,
+    exerciseId,
+    date: workout.date,
+    order,
+    weight,
+    unit,
+    reps,
+    ...(unit === 'ladrillos' ? plateOf(exercise) : {}),
+  };
   await db.sets.add(set);
   return set;
 }
 
-export async function updateSet(id: string, weight: number, reps: number): Promise<void> {
-  await db.sets.update(id, { weight, reps, updatedAt: now() });
+/** Cambia una serie ya cargada. La unidad solo se toca si se pasa. */
+export async function updateSet(id: string, weight: number, reps: number, unit?: Unit): Promise<void> {
+  await db.sets.update(id, { weight, reps, ...(unit ? { unit } : {}), updatedAt: now() });
 }
 
-/** Corrige la unidad de las series ya cargadas de un ejercicio, sin tocar los números. */
+function plateOf(exercise?: Exercise): Pick<WorkoutSet, 'plateWeight' | 'plateUnit'> {
+  if (!exercise?.plateWeight) return {};
+  return { plateWeight: exercise.plateWeight, plateUnit: exercise.plateUnit ?? 'kg' };
+}
+
+/**
+ * Corrige series que se anotaron como peso y eran ladrillos, o al revés, sin tocar los números.
+ * Kilos y libras no se mezclan acá: las dos son peso y se corrigen editando la serie.
+ */
 export async function convertSets(exerciseId: string, unit: Unit): Promise<void> {
   const t = now();
-  await db.transaction('rw', db.sets, async () => {
+  await db.transaction('rw', [db.sets, db.exercises], async () => {
+    const plate = unit === 'ladrillos' ? plateOf(await db.exercises.get(exerciseId)) : {};
     for (const s of await setsForExercise(exerciseId)) {
-      if (unitOf(s) !== unit) await db.sets.update(s.id, { unit, updatedAt: t });
+      if ((unitOf(s) === 'ladrillos') !== (unit === 'ladrillos')) {
+        await db.sets.update(s.id, { unit, ...plate, updatedAt: t });
+      }
+    }
+  });
+}
+
+/** Pone el peso del ladrillo del ejercicio en las series que no lo tienen o, con `all`, en todas. */
+export async function applyPlate(exerciseId: string, all = false): Promise<void> {
+  const t = now();
+  await db.transaction('rw', [db.sets, db.exercises], async () => {
+    const plate = plateOf(await db.exercises.get(exerciseId));
+    if (!plate.plateWeight) return;
+    for (const s of await setsForExercise(exerciseId)) {
+      if (unitOf(s) === 'ladrillos' && (all || !s.plateWeight)) await db.sets.update(s.id, { ...plate, updatedAt: t });
     }
   });
 }

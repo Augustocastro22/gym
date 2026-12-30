@@ -4,32 +4,30 @@ import { EquipmentIcon } from '../components/EquipmentIcon';
 import { EquipmentSheet } from '../components/EquipmentSheet';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { GroupChips } from '../components/GroupChips';
-import { REST_OPTIONS, RestTimer } from '../components/RestTimer';
+import { RestPicker, useRestSeconds } from '../components/RestPicker';
+import { RestTimer } from '../components/RestTimer';
 import { Sheet } from '../components/Sheet';
 import { Stepper, parseNumber } from '../components/Stepper';
 import {
   addSet,
   deleteSet,
-  getMeta,
   getRoutine,
   getWorkout,
   lastSessionSets,
   listExercises,
-  setMeta,
+  setWeightUnit,
   setsForWorkout,
   updateSet,
   updateWorkout,
 } from '../data/db';
-import { equipmentOf, unitFor, unitOf } from '../data/equipment';
+import { KG_PER_LB, equipmentOf, kgOf, toKg, unitFor, unitOf, type Unit, type WeightUnit } from '../data/equipment';
 import { groupsLabel, type Exercise, type RoutineItem, type Workout, type WorkoutSet } from '../data/types';
 import { unlockAudio } from '../lib/alerts';
-import { formatShort } from '../lib/dates';
+import { formatShort, isLive } from '../lib/dates';
 import { firstReps } from '../lib/routineText';
-import { formatLoad, formatWeight, summarizeSets } from '../lib/stats';
+import { formatKg, formatLoad, formatWeight, kgEquivalent, summarizeSets } from '../lib/stats';
 import { useWakeLock } from '../lib/useWakeLock';
 import { back, go } from '../router';
-
-const DEFAULT_REST = 90;
 
 export function WorkoutScreen({ id }: { id: string }) {
   const workout = useLiveQuery(() => getWorkout(id).then((w) => w ?? null), [id]);
@@ -39,13 +37,14 @@ export function WorkoutScreen({ id }: { id: string }) {
     () => (workout?.routineId ? getRoutine(workout.routineId).then((r) => r ?? null) : null),
     [workout?.routineId],
   );
-  const restSeconds = useLiveQuery(async () => Number((await getMeta('restSeconds')) ?? DEFAULT_REST)) ?? DEFAULT_REST;
+  const restSeconds = useRestSeconds();
   const [pending, setPending] = useState<string[]>([]); // agregados que todavía no tienen series
   const [active, setActive] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [editingGroups, setEditingGroups] = useState(false);
   const [restEnd, setRestEnd] = useState<number | null>(null);
-  useWakeLock(true);
+  const live = !!workout && isLive(workout, sets?.[sets.length - 1]?.createdAt, new Date());
+  useWakeLock(live);
 
   if (workout === null) {
     return (
@@ -81,7 +80,7 @@ export function WorkoutScreen({ id }: { id: string }) {
   }
 
   function onSetSaved(exerciseId: string, count: number) {
-    setRestEnd(Date.now() + restSeconds * 1000);
+    if (live && restSeconds > 0) setRestEnd(Date.now() + restSeconds * 1000);
     // Al llegar a las series de la rutina, se abre solo el ejercicio que sigue.
     const target = targets.get(exerciseId);
     if (target?.sets && count >= target.sets) setActive(null);
@@ -128,20 +127,7 @@ export function WorkoutScreen({ id }: { id: string }) {
         + Agregar ejercicio
       </button>
 
-      <div className="rest-setting">
-        <span className="muted small">Descanso entre series</span>
-        <div className="chips">
-          {REST_OPTIONS.map((s) => (
-            <button
-              key={s}
-              className={`chip ${s === restSeconds ? 'selected' : ''}`}
-              onClick={() => setMeta('restSeconds', String(s))}
-            >
-              {s < 120 ? `${s} s` : `${s / 60} min`}
-            </button>
-          ))}
-        </div>
-      </div>
+      {live && <RestPicker />}
 
       <NoteField workout={workout} />
 
@@ -156,7 +142,7 @@ export function WorkoutScreen({ id }: { id: string }) {
       )}
 
       {editingGroups && (
-        <Sheet title="¿Qué entrenás hoy?" onClose={() => setEditingGroups(false)}>
+        <Sheet title={live ? '¿Qué entrenás hoy?' : '¿Qué entrenaste?'} onClose={() => setEditingGroups(false)}>
           <GroupChips value={workout.groups} onChange={(groups) => updateWorkout(workout.id, { groups })} />
           <button className="primary big" onClick={() => setEditingGroups(false)}>
             Listo
@@ -165,6 +151,15 @@ export function WorkoutScreen({ id }: { id: string }) {
       )}
     </div>
   );
+}
+
+/** El peso de la serie anterior, en la unidad en que se anota ahora. Vacío si no se puede pasar. */
+function suggestWeight(prev: WorkoutSet | undefined, unit: Unit): string {
+  if (!prev) return '';
+  const from = unitOf(prev);
+  if (from === unit) return formatWeight(prev.weight);
+  if (from === 'ladrillos' || unit === 'ladrillos') return '';
+  return String(Math.round(unit === 'lb' ? prev.weight / KG_PER_LB : toKg(prev.weight, from)));
 }
 
 /** Repeticiones objetivo de cada serie, si la rutina las da una por una ("12-10-8-6"). */
@@ -202,10 +197,12 @@ function ExerciseBlock({
   const [reps, setReps] = useState('10');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<WorkoutSet | null>(null);
+  const [editingUnit, setEditingUnit] = useState<Unit>('kg');
   const [changing, setChanging] = useState(false);
   const touched = useRef(false);
   const equipment = equipmentOf(exercise);
-  const unit = editing ? unitOf(editing) : unitFor(equipment);
+  const exerciseUnit = unitFor(exercise);
+  const unit = editing ? editingUnit : exerciseUnit;
 
   // Valores sugeridos para la próxima serie:
   // peso de la serie anterior de hoy (o de la última vez); repeticiones de la rutina si las da
@@ -213,8 +210,7 @@ function ExerciseBlock({
   const prev = sets[sets.length - 1] ?? last?.[0];
   const perSet = repsPerSet(target);
   const suggested = {
-    // Si la anterior está en kg y ahora van ladrillos (o al revés), ese número no sirve.
-    weight: prev && unitOf(prev) === unitFor(equipment) ? formatWeight(prev.weight) : '',
+    weight: suggestWeight(prev, exerciseUnit),
     reps: String(perSet[sets.length] ?? prev?.reps ?? (target ? firstReps(target.reps) : null) ?? 10),
   };
   const applySuggested = () => {
@@ -223,10 +219,12 @@ function ExerciseBlock({
   };
   useEffect(() => {
     if (!touched.current && !editing) applySuggested();
-  }, [prev?.id, prev?.unit, equipment, sets.length, target?.reps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prev?.id, prev?.unit, exerciseUnit, sets.length, target?.reps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const w = parseNumber(weight);
   const r = parseNumber(reps);
+  const plate = editing ?? exercise;
+  const kg = w !== null && unit !== 'kg' ? kgOf({ weight: w, unit, plateWeight: plate.plateWeight, plateUnit: plate.plateUnit }) : null;
   const valid = w !== null && w >= 0 && r !== null && r >= 1 && Number.isInteger(r);
 
   async function save() {
@@ -234,7 +232,7 @@ function ExerciseBlock({
     setSaving(true);
     try {
       if (editing) {
-        await updateSet(editing.id, w, r);
+        await updateSet(editing.id, w, r, unit);
         setEditing(null);
         touched.current = false;
         applySuggested();
@@ -252,6 +250,7 @@ function ExerciseBlock({
 
   function startEdit(s: WorkoutSet) {
     setEditing(s);
+    setEditingUnit(unitOf(s));
     setWeight(formatWeight(s.weight));
     setReps(String(s.reps));
   }
@@ -266,6 +265,12 @@ function ExerciseBlock({
     if (!confirm(`¿Borrar la serie ${s.order} (${formatLoad(s.weight, unitOf(s))} × ${s.reps})?`)) return;
     if (editing?.id === s.id) cancelEdit();
     await deleteSet(s.id);
+  }
+
+  // Al editar una serie, la unidad cambia solo en esa. Si no, queda para las próximas del ejercicio.
+  function changeUnit(u: WeightUnit) {
+    if (editing) setEditingUnit(u);
+    else void setWeightUnit(exercise.id, u);
   }
 
   const edit = (setter: (v: string) => void) => (v: string) => {
@@ -311,9 +316,10 @@ function ExerciseBlock({
           {last && last.length > 0 && (
             <p className="last-time small">
               La última vez ({formatShort(last[0].date)}): <strong>{summarizeSets(last)}</strong>
-              {last.some((s) => unitOf(s) !== unitFor(equipment)) && (
+              {kgEquivalent(last) && ` (${kgEquivalent(last)})`}
+              {last.some((s) => (unitOf(s) === 'ladrillos') !== (exerciseUnit === 'ladrillos')) && (
                 <button className="link small block" onClick={() => setChanging(true)}>
-                  ¿Eran {unitFor(equipment)}? Corregir
+                  ¿Eran {exerciseUnit}? Corregir
                 </button>
               )}
             </p>
@@ -326,7 +332,9 @@ function ExerciseBlock({
                   <span className="set-num">{s.order}</span>
                   <button className="set-value" onClick={() => startEdit(s)} aria-label={`Editar serie ${s.order}`}>
                     {formatLoad(s.weight, unitOf(s))} × {s.reps}
-                    <span className="muted small"> · editar</span>
+                    <span className="muted small">
+                      {kgEquivalent([s]) && ` (${kgEquivalent([s])})`} · editar
+                    </span>
                   </button>
                   <button className="icon-button small" onClick={() => remove(s)} aria-label={`Borrar serie ${s.order}`}>
                     ✕
@@ -343,10 +351,19 @@ function ExerciseBlock({
               }
               value={weight}
               onChange={edit(setWeight)}
-              step={unit === 'ladrillos' ? 1 : 2.5}
-              unit={unit === 'kg' ? 'kg' : undefined}
+              step={unit === 'ladrillos' ? 1 : unit === 'lb' ? 5 : 2.5}
+              unit={unit === 'ladrillos' ? undefined : unit}
+              onUnitChange={unit === 'ladrillos' ? undefined : changeUnit}
               decimal
             />
+            {unit === 'lb' && kg !== null && <span className="muted small equivalent">Son {formatKg(kg)} kg</span>}
+            {unit === 'ladrillos' && (
+              <button className="link small equivalent" onClick={() => setChanging(true)}>
+                {plate.plateWeight
+                  ? `Ladrillos de ${formatLoad(plate.plateWeight, plate.plateUnit ?? 'kg')}${kg !== null ? `: son ${formatKg(kg)} kg` : ''}`
+                  : '+ Poner cuánto pesa cada ladrillo'}
+              </button>
+            )}
             <Stepper label="Repeticiones" value={reps} onChange={edit(setReps)} step={1} />
           </div>
           <button className="primary big" onClick={save} disabled={!valid || saving}>

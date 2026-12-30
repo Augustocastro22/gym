@@ -49,6 +49,30 @@ export function formatDayMonth(s: string): string {
   return `${d.getDate()}/${d.getMonth() + 1}`;
 }
 
+/** "Ayer, mar 29/12" o "lun 28/12". */
+export function formatPastDay(s: string, todayDate: string): string {
+  return s === addDays(todayDate, -1) ? `Ayer, ${formatShort(s)}` : formatShort(s);
+}
+
+/** Segundos de descanso: "45 s", "2 min", "1:45 min". */
+export function formatRest(seconds: number): string {
+  if (seconds < 120 && seconds !== 60) return `${seconds} s`;
+  const rest = seconds % 60;
+  return `${Math.floor(seconds / 60)}${rest ? `:${String(rest).padStart(2, '0')}` : ''} min`;
+}
+
+const LIVE_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Si el entrenamiento se está haciendo ahora: el de hoy, o el que empezó anoche y pasó la medianoche.
+ * Los de otros días se cargan de memoria, sin descanso entre series.
+ */
+export function isLive(workout: { date: string; createdAt: string }, lastSetAt: string | undefined, now: Date): boolean {
+  if (workout.date === toLocalDate(now)) return true;
+  if (toLocalDate(new Date(workout.createdAt)) !== workout.date) return false; // se cargó otro día
+  return now.getTime() - Date.parse(lastSetAt ?? workout.createdAt) < LIVE_MS;
+}
+
 export function daysBetween(from: string, to: string): number {
   const ms = parseLocalDate(to).getTime() - parseLocalDate(from).getTime();
   return Math.round(ms / 86_400_000);

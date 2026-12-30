@@ -1,3 +1,7 @@
+import type { WeightUnit } from '../data/equipment';
+
+const WEIGHT_UNITS: WeightUnit[] = ['kg', 'lb'];
+
 /** Valor con botones grandes de − y +. El número también se puede escribir. */
 export function Stepper({
   label,
@@ -5,6 +9,7 @@ export function Stepper({
   onChange,
   step,
   unit,
+  onUnitChange,
   decimal = false,
 }: {
   label: string;
@@ -12,6 +17,8 @@ export function Stepper({
   onChange: (v: string) => void;
   step: number;
   unit?: string;
+  /** Si está, se puede elegir entre kg y lb. */
+  onUnitChange?: (u: WeightUnit) => void;
   decimal?: boolean;
 }) {
   const num = parseNumber(value) ?? 0;
@@ -22,7 +29,24 @@ export function Stepper({
 
   return (
     <div className="stepper">
-      <span className="stepper-label">{label}</span>
+      <div className="row-between">
+        <span className="stepper-label">{label}</span>
+        {onUnitChange && (
+          <div className="unit-switch" role="group" aria-label={`Unidad de ${label}`}>
+            {WEIGHT_UNITS.map((u) => (
+              <button
+                key={u}
+                type="button"
+                className={u === unit ? 'selected' : ''}
+                aria-pressed={u === unit}
+                onClick={() => onUnitChange(u)}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="stepper-row">
         <button type="button" className="step-btn" onClick={() => bump(-step)} aria-label={`Restar ${step} a ${label}`}>
           −
