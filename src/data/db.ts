@@ -553,10 +553,8 @@ export async function ensureDefaults(): Promise<void> {
       const names = new Set(existing.map((e) => normalize(e.name)));
       const ids = new Set(existing.map((e) => e.id));
       const known = new Set(existing.filter((e) => alive(e) && !e.nameChecked).map((e) => betterName(e)?.id));
-      for (const entry of CATALOG) {
-        if (ids.has(entry.id) || known.has(entry.id) || names.has(normalize(entry.name))) continue;
-        await db.exercises.add(seedExercise(entry));
-      }
+      const missing = CATALOG.filter((c) => !ids.has(c.id) && !known.has(c.id) && !names.has(normalize(c.name)));
+      await db.exercises.bulkAdd(missing.map(seedExercise));
       await setMeta('seed:exercises', SEED_VERSION);
     }
     if ((await getMeta('seed:combos')) !== COMBOS_VERSION) {
