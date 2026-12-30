@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, formatShort, weekDates, weekStart } from './dates';
-import { formatWeight, groupByDate, summarizeSets, volume } from './stats';
+import { addDays, daysBetween, formatPastDay, formatRest, formatShort, isLive, weekDates, weekStart } from './dates';
+import { formatWeight, groupByDate, kgEquivalent, summarizeSets, volume, volumeByDay } from './stats';
 import { newId } from './ids';
 import { groupsLabel, sameGroups } from '../data/types';
 
@@ -25,6 +25,25 @@ describe('fechas', () => {
 
   it('formatea corto en español', () => {
     expect(formatShort('2026-12-17')).toBe('jue 17/12');
+    expect(formatPastDay('2026-12-29', '2026-12-30')).toBe('Ayer, mar 29/12');
+    expect(formatPastDay('2026-12-28', '2026-12-30')).toBe('lun 28/12');
+  });
+
+  it('formatea el descanso', () => {
+    expect([45, 60, 90, 105, 120, 135].map(formatRest)).toEqual(['45 s', '1 min', '90 s', '105 s', '2 min', '2:15 min']);
+  });
+
+  it('distingue el entrenamiento en curso del que se carga después', () => {
+    const at = (d: string) => new Date(d); // hora local
+    const iso = (d: string) => at(d).toISOString();
+    const now = at('2026-12-30T00:30:00');
+    expect(isLive({ date: '2026-12-30', createdAt: iso('2026-12-30T00:10:00') }, undefined, now)).toBe(true);
+    // Empezó anoche y siguió después de la medianoche.
+    const lastNight = { date: '2026-12-29', createdAt: iso('2026-12-29T23:00:00') };
+    expect(isLive(lastNight, iso('2026-12-30T00:20:00'), now)).toBe(true);
+    expect(isLive(lastNight, iso('2026-12-29T23:50:00'), at('2026-12-30T10:00:00'))).toBe(false);
+    // El de ayer, cargado hoy de memoria.
+    expect(isLive({ date: '2026-12-29', createdAt: iso('2026-12-30T00:20:00') }, undefined, now)).toBe(false);
   });
 });
 
@@ -53,7 +72,6 @@ describe('series', () => {
     const days = groupByDate(sets);
     expect(days.map((d) => d.date)).toEqual(['2026-12-17', '2026-12-10']);
     expect(days[1].sets.map((s) => s.order)).toEqual([1, 2, 3]);
-    expect(days[0].maxWeight).toBe(42.5);
     expect(days[0].volume).toBe(42.5 * 8 + 40 * 6);
   });
 
@@ -68,6 +86,43 @@ describe('series', () => {
     const mixed = [plates[0], { ...plates[1], weight: 40, unit: undefined }];
     expect(summarizeSets(mixed)).toBe('8 ladrillos × 12 / 40 kg × 10');
     expect(groupByDate(mixed)[0].unit).toBeNull();
+  });
+
+  it('pasa las libras a kilos para comparar, y muestra lo que se anotó', () => {
+    const lb = [
+      { date: '2026-12-30', order: 1, weight: 100, reps: 10, unit: 'lb' as const },
+      { date: '2026-12-30', order: 2, weight: 90, reps: 10, unit: 'lb' as const },
+    ];
+    expect(summarizeSets(lb)).toBe('100×10 / 90×10 lb');
+    expect(kgEquivalent(lb)).toBe('40,8 a 45,4 kg');
+    expect(kgEquivalent([lb[1]])).toBe('40,8 kg');
+    const day = groupByDate(lb)[0];
+    expect(day.unit).toBe('kg');
+    expect(day.volume).toBeCloseTo(1900 * 0.45359237);
+    const all = volumeByDay([...lb, { date: '2026-12-17', order: 1, weight: 40, reps: 10 }], 'lb');
+    expect(all).toMatchObject({ unit: 'kg', left: 0 });
+    expect(all.points[0]).toEqual({ date: '2026-12-17', value: 400 });
+    expect(all.points[1].value).toBeCloseTo(1900 * 0.45359237);
+  });
+
+  it('con el peso del ladrillo pasa a kilos; si falta en alguna serie, cuenta ladrillos', () => {
+    const known = { date: '2026-12-30', order: 1, weight: 8, reps: 10, unit: 'ladrillos' as const, plateWeight: 5 };
+    const inLb = { ...known, date: '2026-12-29', plateWeight: 10, plateUnit: 'lb' as const };
+    const unknown = { ...known, date: '2026-12-28', plateWeight: undefined };
+    expect(kgEquivalent([known])).toBe('40 kg');
+    expect(kgEquivalent([inLb])).toBe('36,3 kg');
+    expect(kgEquivalent([known, unknown])).toBe('');
+    expect(groupByDate([known])[0]).toMatchObject({ unit: 'kg', volume: 400 });
+    expect(volumeByDay([known, inLb], 'ladrillos').unit).toBe('kg');
+    expect(volumeByDay([known, unknown], 'ladrillos')).toEqual({
+      unit: 'ladrillos',
+      left: 0,
+      points: [{ date: '2026-12-28', value: 80 }, { date: '2026-12-30', value: 80 }],
+    });
+    // Una serie en kilos no se puede comparar con ladrillos sin peso: queda afuera y se avisa.
+    const kg = { date: '2026-12-27', order: 1, weight: 40, reps: 10 };
+    expect(volumeByDay([unknown, kg], 'ladrillos')).toMatchObject({ unit: 'ladrillos', left: 1 });
+    expect(volumeByDay([unknown, kg], 'kg')).toMatchObject({ unit: 'kg', left: 1 });
   });
 
   it('formatea pesos con coma decimal', () => {

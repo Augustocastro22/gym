@@ -1,16 +1,20 @@
-// Con qué se hace cada ejercicio, y en qué se anota: kilos o cantidad de ladrillos.
+// Con qué se hace cada ejercicio, y en qué se anota: kilos, libras o cantidad de ladrillos.
 
 import type { Exercise } from './types';
 
 export type Equipment = 'mancuernas' | 'barra' | 'ladrillos' | 'discos';
 /** Las series guardadas sin unidad son de antes de los ladrillos: están en kg. */
-export type Unit = 'kg' | 'ladrillos';
+export type Unit = 'kg' | 'lb' | 'ladrillos';
+/** En qué está escrito el peso en los discos, las mancuernas o la máquina. */
+export type WeightUnit = Exclude<Unit, 'ladrillos'>;
+
+export const KG_PER_LB = 0.45359237;
 
 export const EQUIPMENT: { id: Equipment; label: string; hint: string }[] = [
-  { id: 'mancuernas', label: 'Mancuernas', hint: 'Peso de una, en kg' },
-  { id: 'barra', label: 'Barra', hint: 'Peso en kg' },
+  { id: 'mancuernas', label: 'Mancuernas', hint: 'Peso de una' },
+  { id: 'barra', label: 'Barra', hint: 'Peso en kg o lb' },
   { id: 'ladrillos', label: 'Ladrillos', hint: 'Cantidad de ladrillos' },
-  { id: 'discos', label: 'Discos', hint: 'Peso en kg' },
+  { id: 'discos', label: 'Discos', hint: 'Peso en kg o lb' },
 ];
 
 // En orden: "Tríceps en polea con barra" es de ladrillos aunque diga barra.
@@ -36,10 +40,22 @@ export function equipmentOf(e: Pick<Exercise, 'id' | 'name' | 'equipment'>): Equ
   return e.equipment ?? guessEquipment(e.id.startsWith('seed-') ? e.id : e.name);
 }
 
-export function unitFor(equipment: Equipment): Unit {
-  return equipment === 'ladrillos' ? 'ladrillos' : 'kg';
+/** En qué se anotan las series nuevas de un ejercicio. */
+export function unitFor(e: Pick<Exercise, 'id' | 'name' | 'equipment' | 'weightUnit'>): Unit {
+  return equipmentOf(e) === 'ladrillos' ? 'ladrillos' : (e.weightUnit ?? 'kg');
 }
 
 export function unitOf(set: { unit?: Unit }): Unit {
   return set.unit ?? 'kg';
+}
+
+export function toKg(weight: number, unit: WeightUnit): number {
+  return unit === 'lb' ? weight * KG_PER_LB : weight;
+}
+
+/** Los kilos de una serie, o null si son ladrillos y no se sabe cuánto pesa cada uno. */
+export function kgOf(set: { weight: number; unit?: Unit; plateWeight?: number; plateUnit?: WeightUnit }): number | null {
+  const unit = unitOf(set);
+  if (unit !== 'ladrillos') return toKg(set.weight, unit);
+  return set.plateWeight ? set.weight * toKg(set.plateWeight, set.plateUnit ?? 'kg') : null;
 }

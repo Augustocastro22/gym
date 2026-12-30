@@ -2,6 +2,9 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addSet,
+  applyPlate,
+  setPlate,
+  setWeightUnit,
   convertSets,
   getExercise,
   renameExercise,
@@ -42,6 +45,62 @@ describe('ejercicios', () => {
     expect(b.id).toBe(a.id);
     expect(d.id).toBe(c.id);
     expect(await db.exercises.count()).toBe(2);
+  });
+});
+
+describe('libras y peso del ladrillo', () => {
+  it('las series nuevas usan la unidad del ejercicio, y lo cargado no cambia', async () => {
+    const w = await startWorkout('2026-12-30', ['pecho']);
+    const press = await createExercise('Press banca', 'pecho');
+    const inKg = await addSet(w, press.id, 40, 10);
+    await setWeightUnit(press.id, 'lb');
+    const inLb = await addSet(w, press.id, 90, 10);
+    expect([inKg.unit, inLb.unit]).toEqual(['kg', 'lb']);
+    // Se cargó como kg pero la máquina estaba en libras: se corrige solo esa serie.
+    await updateSet(inKg.id, 40, 10, 'lb');
+    expect((await db.sets.get(inKg.id))!.unit).toBe('lb');
+    await updateSet(inKg.id, 45, 10);
+    expect((await db.sets.get(inKg.id))!.unit).toBe('lb');
+  });
+
+  it('cada serie recuerda cuánto pesaba el ladrillo ese día', async () => {
+    const w = await startWorkout('2026-12-30', ['pecho']);
+    const peck = await createExercise('Peck deck', 'pecho');
+    const before = await addSet(w, peck.id, 8, 10);
+    expect(before.plateWeight).toBeUndefined();
+    await setPlate(peck.id, 5, 'kg');
+    const five = await addSet(w, peck.id, 8, 10);
+    await setPlate(peck.id, 10, 'lb');
+    expect(await db.sets.get(five.id)).toMatchObject({ plateWeight: 5, plateUnit: 'kg' });
+    await applyPlate(peck.id); // solo las que no tenían
+    expect(await db.sets.get(before.id)).toMatchObject({ plateWeight: 10, plateUnit: 'lb' });
+    expect(await db.sets.get(five.id)).toMatchObject({ plateWeight: 5, plateUnit: 'kg' });
+    await applyPlate(peck.id, true);
+    expect(await db.sets.get(five.id)).toMatchObject({ plateWeight: 10, plateUnit: 'lb' });
+    await setPlate(peck.id, null, 'kg');
+    expect((await addSet(w, peck.id, 8, 10)).plateWeight).toBeUndefined();
+  });
+
+  it('corregir ladrillos no toca las series en libras cuando el ejercicio va en kilos', async () => {
+    const w = await startWorkout('2026-12-30', ['pecho']);
+    const press = await createExercise('Press banca', 'pecho');
+    await setWeightUnit(press.id, 'lb');
+    const lb = await addSet(w, press.id, 90, 10);
+    await convertSets(press.id, 'kg');
+    expect((await db.sets.get(lb.id))!.unit).toBe('lb');
+  });
+});
+
+describe('cargar un día que ya pasó', () => {
+  it('cuenta en su fecha y no aparece como la última vez de un día anterior', async () => {
+    const press = await createExercise('Press banca', 'pecho');
+    const today = await startWorkout('2026-12-30', ['pecho']);
+    await addSet(today, press.id, 45, 10);
+    const yesterday = await startWorkout('2026-12-29', ['pecho']);
+    await addSet(yesterday, press.id, 40, 10);
+    expect(await trainedDates('2026-12-28', '2027-01-03')).toEqual(new Set(['2026-12-29', '2026-12-30']));
+    expect((await lastSessionSets(press.id, '2026-12-30'))[0].weight).toBe(40);
+    expect(await lastSessionSets(press.id, '2026-12-29')).toEqual([]);
   });
 });
 

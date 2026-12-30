@@ -1,7 +1,7 @@
 // Forma de los datos. Todos los registros llevan id único, fechas de creación y
 // modificación, y una marca de borrado en vez de eliminarse (ver IDEA.md).
 
-import type { Equipment, Unit } from './equipment';
+import type { Equipment, Unit, WeightUnit } from './equipment';
 
 export type MuscleGroup =
   | 'pecho'
@@ -62,6 +62,9 @@ export interface Exercise extends Base {
   name: string;
   group: MuscleGroup;
   equipment?: Equipment; // si falta, sale del nombre: usar equipmentOf()
+  weightUnit?: WeightUnit; // en qué se anota el peso; si falta, kg: usar unitFor()
+  plateWeight?: number; // cuánto pesa cada ladrillo de la máquina, si se sabe
+  plateUnit?: WeightUnit; // unidad de plateWeight; si falta, kg
 }
 
 export interface Workout extends Base {
@@ -76,8 +79,10 @@ export interface WorkoutSet extends Base {
   exerciseId: string;
   date: string; // copia de la fecha del entrenamiento, para buscar historial por ejercicio
   order: number; // 1, 2, 3...
-  weight: number; // kg (en mancuernas, el peso de una) o cantidad de ladrillos, según unit
+  weight: number; // kg o lb (en mancuernas, el peso de una) o cantidad de ladrillos, según unit. Para comparar: kgOf()
   unit?: Unit; // si falta, kg: usar unitOf()
+  plateWeight?: number; // cuánto pesaba cada ladrillo ese día: si cambia en el ejercicio, el historial no se toca
+  plateUnit?: WeightUnit;
   reps: number;
 }
 

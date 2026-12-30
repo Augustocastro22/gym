@@ -63,5 +63,3 @@ export function RestTimer({ end, onChange }: { end: number; onChange: (end: numb
     </div>
   );
 }
-
-export const REST_OPTIONS = [60, 90, 120, 180];

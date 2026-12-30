@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { PastDaySheet } from '../components/PastDaySheet';
 import { StartWorkoutSheet } from '../components/StartWorkoutSheet';
 import { WeekGoalSheet } from '../components/WeekGoalSheet';
 import {
@@ -18,7 +19,8 @@ import { go } from '../router';
 export function Home() {
   const t = useToday();
   const ws = weekStart(t);
-  const [choosingDay, setChoosingDay] = useState(false);
+  const [starting, setStarting] = useState<string | null>(null); // fecha del entrenamiento que se está por empezar
+  const [pickingDay, setPickingDay] = useState(false);
 
   const todayWorkout = useLiveQuery(() => workoutForDate(t).then((w) => w ?? null), [t]);
   const recent = useLiveQuery(async () => {
@@ -28,9 +30,17 @@ export function Home() {
   });
 
   async function start(groups: MuscleGroup[], routine?: Routine) {
-    const w = await startWorkout(t, groups, routine?.id);
-    setChoosingDay(false);
+    if (!starting) return;
+    const w = await startWorkout(starting, groups, routine?.id);
+    setStarting(null);
     go(`/entreno/${w.id}`);
+  }
+
+  async function pickPastDay(date: string) {
+    const existing = await workoutForDate(date);
+    setPickingDay(false);
+    if (existing) go(`/entreno/${existing.id}`);
+    else setStarting(date);
   }
 
   return (
@@ -46,10 +56,13 @@ export function Home() {
           Seguir el entrenamiento de hoy
         </button>
       ) : (
-        <button className="primary big" onClick={() => setChoosingDay(true)} disabled={todayWorkout === undefined}>
+        <button className="primary big" onClick={() => setStarting(t)} disabled={todayWorkout === undefined}>
           Empezar entrenamiento
         </button>
       )}
+      <button className="link" onClick={() => setPickingDay(true)}>
+        Cargar un día que ya pasó
+      </button>
 
       <section>
         <h2 className="section-title">Últimos entrenamientos</h2>
@@ -75,7 +88,14 @@ export function Home() {
         </ul>
       </section>
 
-      {choosingDay && <StartWorkoutSheet onStart={start} onClose={() => setChoosingDay(false)} />}
+      {pickingDay && <PastDaySheet today={t} onPick={pickPastDay} onClose={() => setPickingDay(false)} />}
+      {starting && (
+        <StartWorkoutSheet
+          pastDate={starting < t ? starting : undefined}
+          onStart={start}
+          onClose={() => setStarting(null)}
+        />
+      )}
     </div>
   );
 }

@@ -29,7 +29,9 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Si no tiene la cuenta abierta, primero entra y después ve la rutina (se la espera hasta un día).
   - En iPhone el enlace abre el navegador y no la app de la pantalla de inicio. Hay que entrar ahí con el mismo usuario y guardarla: llega sola a la app por la nube.
 - Se puede editar una serie ya cargada tocándola (decidido el 18/12/2026).
-- Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie (60 s, 90 s, 2 o 3 min, se elige en el entrenamiento) y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
+- Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
+  - Cuánto se descansa se elige al empezar el entrenamiento, o "Sin descanso" (decidido el 30/12/2026). Queda guardado para la próxima vez y se puede cambiar durante el entrenamiento. Al contador se le siguen sumando o restando 15 segundos.
+- Se puede cargar un entrenamiento de un día que ya pasó, desde el inicio (decidido el 30/12/2026). Cuenta en su fecha para la meta semanal y el avance, y no usa el descanso.
 - La app trae cargados unos 55 ejercicios típicos con los nombres que se usan en el gimnasio (press banca, curl alternado, vuelos laterales, etc.), solo de los que llevan peso. En Avance aparecen solo los que ya se hicieron (decidido el 17/12/2026).
 - No hay rutina fija: los ejercicios cambian de una vez a otra.
 - Lo habitual son 4 series por ejercicio, pero a veces se hacen menos series o menos repeticiones.
@@ -50,7 +52,9 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
 - Cada ejercicio es de mancuernas, barra, ladrillos o discos, con su dibujo al lado, y se cambia tocando el dibujo (decidido el 30/12/2026).
   - En los de ladrillos (máquinas y poleas, por ejemplo el peck deck) se anota la cantidad de ladrillos en vez de los kg.
-  - Kilos y ladrillos no se suman ni se comparan. Lo cargado antes en kg queda igual hasta que se corrige desde la app.
+  - Kilos y ladrillos no se suman ni se comparan, salvo que se sepa cuánto pesa cada ladrillo. Lo cargado antes en kg queda igual hasta que se corrige desde la app.
+  - Si se quiere, se puede poner cuánto pesa cada ladrillo en ese ejercicio (decidido el 30/12/2026). Cada serie recuerda el peso del ladrillo de ese día, porque cambia según la máquina y el gimnasio.
+- El peso se puede anotar en kg o en libras (decidido el 30/12/2026). Se guarda el número que dice la máquina y al lado se ve cuánto es en kg. La elección queda por ejercicio, y el gráfico de avance va siempre en kg.
 - Meta semanal (decidido el 17/12/2026):
   - La semana va de lunes a domingo.
   - La primera vez que se abre la app en la semana, pregunta cuántos días se va a ir, de 1 a 6 (7 no es posible). La meta se puede cambiar durante la semana.
@@ -100,4 +104,5 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-1. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.
+1. **Pantalla para usar una rutina:** hoy es la misma que la de agregar ejercicios sueltos, y tendría que ser mejor (pedido el 30/12/2026). Hay que ver el diseño antes de hacerla.
+2. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.

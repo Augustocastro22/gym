@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { deleteCombo, listCombos, listRoutines, saveCombo } from '../data/db';
 import { groupsLabel, sameGroups, type MuscleGroup, type Routine } from '../data/types';
+import { formatShort } from '../lib/dates';
 import { GroupChips } from './GroupChips';
+import { RestPicker } from './RestPicker';
 import { Sheet } from './Sheet';
 
-/** Elegir qué se entrena hoy: una combinación guardada, o músculos sueltos combinados. */
+/** Elegir qué se entrena (o qué se entrenó, si se carga un día que ya pasó): una combinación guardada, o músculos sueltos combinados. */
 export function StartWorkoutSheet({
+  pastDate,
   onStart,
   onClose,
 }: {
+  pastDate?: string;
   onStart: (groups: MuscleGroup[], routine?: Routine) => void;
   onClose: () => void;
 }) {
@@ -27,7 +31,9 @@ export function StartWorkoutSheet({
   }
 
   return (
-    <Sheet title="¿Qué entrenás hoy?" onClose={onClose}>
+    <Sheet title={pastDate ? `¿Qué entrenaste el ${formatShort(pastDate)}?` : '¿Qué entrenás hoy?'} onClose={onClose}>
+      {!pastDate && <RestPicker />}
+
       {routines && routines.length > 0 && (
         <section className="stack">
           <h3 className="section-title">Tus rutinas</h3>
@@ -81,7 +87,7 @@ export function StartWorkoutSheet({
               </label>
             )}
             <button className="primary big" onClick={startCustom}>
-              Empezar: {groupsLabel(groups)}
+              {pastDate ? 'Cargar' : 'Empezar'}: {groupsLabel(groups)}
             </button>
           </>
         )}
