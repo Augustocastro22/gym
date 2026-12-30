@@ -3,6 +3,7 @@
 //   "Press banca 4x10"            "4 x 12 curl alternado"
 //   "Remo con barra 4x12-10-8-6"  "Vuelos laterales 3 series de 15"
 //   "Sentadilla 4 x 8 a 10"       "Día 2 - Espalda y bíceps"  (empieza otra rutina)
+//   "Prensa 4 15-12-12-10 1' 20""  (tabla: ejercicio, series, repeticiones y descanso, que no se usa)
 // También corrige errores típicos de la lectura de fotos: "4x1O" -> 4x10, "3xl2" -> 3x12.
 
 import type { MuscleGroup } from '../data/types';
@@ -59,9 +60,9 @@ export function groupsInText(text: string): MuscleGroup[] {
 const D = '[0-9oOlI|]';
 const fixDigits = (s: string) => s.replace(/[oO]/g, '0').replace(/[lI|]/g, '1');
 
-// series x repeticiones: "4x10", "4 x 12-10-8-6", "3x8 a 10", "4x(12/10/8)"
+// series x repeticiones: "4x10", "4 x 12-10-8-6", "3x8 a 10", "4x(12/10/8)". Escrita a mano, la x se puede leer "xX" o "XK".
 const SETS_X_REPS = new RegExp(
-  `(?<![A-Za-zÀ-ÿ0-9])(${D}{1,2})\\s*[xX×*]\\s*\\(?\\s*(${D}{1,3}(?:\\s*(?:[-/,]|a)\\s*${D}{1,3})*)\\s*\\)?(?![A-Za-zÀ-ÿ0-9])`,
+  `(?<![A-Za-zÀ-ÿ0-9])(${D}{1,2})\\s*[xX×*][xXkK]?\\s*\\(?\\s*(${D}{1,3}(?:\\s*(?:[-/,]|a)\\s*${D}{1,3})*)\\s*\\)?(?![A-Za-zÀ-ÿ0-9])`,
 );
 // "3 series de 12", "4 series x 10", "4 sets de 8"
 const SETS_OF_REPS = new RegExp(
@@ -70,6 +71,49 @@ const SETS_OF_REPS = new RegExp(
 );
 // solo repeticiones: "x 20", "20 reps", "15 repeticiones"
 const ONLY_REPS = new RegExp(`(?:(?<![A-Za-zÀ-ÿ0-9])[xX×]\\s*(${D}{1,3})(?![A-Za-zÀ-ÿ0-9])|(${D}{1,3})\\s*(?:reps?|repeticiones)\\b)`, 'i');
+
+// Renglón de tabla: nombre, series y repeticiones en columnas. Lo que sigue (el descanso, "(negativas)") no se usa.
+// Entre las dos puede quedar un resto de la línea ("Abd bisagra 4 y 20") o las series repetidas ("4 4 20").
+const COLUMNS = /^(.*?[A-Za-zÀ-ÿ].*?)\s+([1-9]|10)\s+(?:(?:\2|[^\d\s])\s+(?=[1-9]\d))?(\d{1,8}(?:\s?[-/,]\s?\d{1,8})*)(?![\dA-Za-zÀ-ÿ])/;
+// En una tabla, sin las series: dos ejercicios que comparten la celda, o un 4 que no se leyó (o se leyó "A").
+// La "l" suelta es un resto de la línea vertical.
+const NAME_AND_REPS = /^(.*?[A-Za-zÀ-ÿ]{3}.*?)(?:\s+[AEa+lI!])?\s+(\d{1,8}(?:\s?[-/,]\s?\d{1,8})*)(\s*(?:minutos?|min|segundos?|seg)\b)?(?![\dA-Za-zÀ-ÿ])/;
+
+/**
+ * Guiones que la foto perdió o leyó como un número: "1515-12-12" -> "15-15-12-12", "15-195-12" -> "15-15-12".
+ * Lo segundo solo si al sacar una cifra queda igual que el de al lado: nadie hace 195 repeticiones.
+ */
+function fixDashes(reps: string): string {
+  const parts = reps.split('-').flatMap((n) => {
+    const pairs = n.length >= 4 && n.length % 2 === 0 ? n.match(/\d\d/g)! : [];
+    return pairs.length > 0 && pairs.every((p) => Number(p) >= 6 && Number(p) <= 50) ? pairs : [n];
+  });
+  return parts
+    .map((n, i) => {
+      if (parts.length < 2 || !/^\d{3}$/.test(n)) return n;
+      const shorter = [n[0] + n[1], n[0] + n[2], n[1] + n[2]];
+      return shorter.find((s) => s === parts[i - 1] || s === parts[i + 1]) ?? n;
+    })
+    .join('-');
+}
+
+const TABLE_WORDS = [/ejerc/, /series?\b|\bsets\b/, /repet|\breps\b/, /descans/];
+
+/** Títulos de las columnas de una tabla: "Ejercicio  Series  Repeticiones  Descanso". */
+function isTableHead(line: string): boolean {
+  const p = plain(line);
+  return !/\d/.test(p) && TABLE_WORDS.filter((re) => re.test(p)).length >= 2;
+}
+
+/** ¿El lector de fotos leyó una tabla por columnas? Los títulos quedan solos, cada uno en su renglón. */
+export function isSplitTable(text: string): boolean {
+  const lines = plain(text).split(/\r?\n/).map((l) => l.trim());
+  return lines.some((l) => /^(series|sets)$/.test(l)) || lines.some((l) => /^(repeticiones|reps)$/.test(l));
+}
+
+/** Saca los restos de las líneas de una tabla: "Prensa | 4 | 12" -> "Prensa 4 12". */
+const withoutBars = (line: string) =>
+  line.replace(/(^|\s)[|¦[\]_]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 
 function cleanReps(s: string | undefined): string {
   if (!s) return '';
@@ -81,8 +125,9 @@ function cleanReps(s: string | undefined): string {
 
 function cleanName(s: string): string {
   return s
+    .replace(/(\d{2})\s*[*%"”“º]\s*$/, '$1°')
     .replace(/\b(series?|sets?|reps?|repeticiones|de)\s*$/i, '')
-    .replace(/^[\s\-–—•·*>:.,;)]+|[\s\-–—•·*>:.,;(]+$/g, '')
+    .replace(/^[\s\-–—•·*>:.,;)_"“”'‘’«]+|[\s\-–—•·*>:.,;(]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -98,7 +143,9 @@ export function parseLine(line: string): ParsedItem | null {
   let reps = '';
   let name = text;
 
-  const a = text.match(SETS_X_REPS);
+  // "Doble serrucho 30* 4 10": es un ángulo (30°) mal leído, no 30 series.
+  const x = text.match(SETS_X_REPS);
+  const a = x && Number(fixDigits(x[1])) <= 20 ? x : null;
   const b = a ? null : text.match(SETS_OF_REPS);
   const c = a || b ? null : text.match(ONLY_REPS);
   if (a) {
@@ -112,6 +159,13 @@ export function parseLine(line: string): ParsedItem | null {
   } else if (c) {
     reps = cleanReps(c[1] ?? c[2]);
     name = text.replace(c[0], ' ');
+  } else {
+    const t = text.match(COLUMNS);
+    if (t) {
+      name = t[1];
+      sets = Number(t[2]);
+      reps = fixDashes(cleanReps(t[3]));
+    }
   }
 
   name = cleanName(name);
@@ -120,12 +174,23 @@ export function parseLine(line: string): ParsedItem | null {
   return { raw, name, sets, reps };
 }
 
+/** Renglón de una tabla al que le faltan las series: se toman de las repeticiones ("12-12-10") o del de arriba. */
+function parseIncompleteRow(line: string, above: ParsedItem | undefined): ParsedItem | null {
+  const m = line.match(NAME_AND_REPS);
+  if (!m) return null;
+  const item = parseLine(m[1]);
+  if (!item || item.sets !== null || item.reps) return null;
+  const reps = fixDashes(cleanReps(m[2]));
+  const perSet = reps.split('-').length;
+  return { ...item, raw: line, sets: perSet > 2 ? perSet : (above?.sets ?? null), reps: reps + (m[3] ?? '') };
+}
+
 /** ¿El renglón es un título de día ("Día 1", "Lunes", "Pecho y tríceps:") y no un ejercicio? */
 export function isHeader(line: string): boolean {
   const text = line.trim().replace(/^[\s\-–—•·*>#]+/, '');
   const p = plain(text);
   if (SETS_X_REPS.test(text) || SETS_OF_REPS.test(text)) return false;
-  if (/^(dia|rutina|semana)\s*[0-9a-z]?\b/.test(p) || WEEKDAYS.test(p)) return true;
+  if (/^(dia|rutina|semana)\s*[0-9a-z]?\b/.test(p) || /^dia\s*\d/.test(p) || WEEKDAYS.test(p)) return true;
   const words = p.split(/[\s,/+&:()-]+/).filter(Boolean);
   if (words.length > 0 && words.every((w) => groupOf(w) || CONNECTORS.test(w))) return true;
   return false;
@@ -143,9 +208,15 @@ function headerName(line: string): string {
 export function parseRoutineText(text: string): ParsedRoutine[] {
   const routines: ParsedRoutine[] = [];
   let current: ParsedRoutine | null = null;
+  let table = false;
 
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim()) continue;
+  for (const read of text.split(/\r?\n/)) {
+    const line = withoutBars(read);
+    if (!line) continue;
+    if (isTableHead(line)) {
+      table = true;
+      continue;
+    }
     if (isHeader(line)) {
       // Dos títulos seguidos ("Día 1" y abajo "Pecho y tríceps") se juntan en uno.
       if (current && current.items.length === 0) {
@@ -160,8 +231,9 @@ export function parseRoutineText(text: string): ParsedRoutine[] {
       }
       continue;
     }
-    const item = parseLine(line);
+    let item = parseLine(line);
     if (!item) continue;
+    if (table && item.sets === null && !item.reps) item = parseIncompleteRow(line, current?.items.at(-1)) ?? item;
     if (!current) {
       current = { name: '', groups: [], items: [] };
       routines.push(current);

@@ -19,6 +19,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Una rutina guarda ejercicios en orden, cada uno con series × repeticiones objetivo (por ejemplo 4 × 10 o 4 × 12-10-8-6).
   - Se puede armar a mano, pegar el texto (por ejemplo de WhatsApp) o cargar desde una foto, impresa o escrita a mano.
   - La foto se lee en el celular (sin IA ni cuenta, gratis). La primera vez necesita internet para descargar el lector. Con letra a mano puede leer mal: siempre hay una pantalla para revisar y corregir antes de guardar, y los renglones no reconocidos se eligen o se crean a mano.
+  - También se leen las rutinas en tabla (ejercicio, series, repeticiones y descanso), en foto o pegadas (30/12/2026). Si dos ejercicios comparten la celda de series, valen para los dos. El descanso de cada ejercicio todavía no se guarda.
   - Al empezar el entrenamiento con una rutina, sus ejercicios aparecen cargados con el objetivo. Si la rutina da repeticiones por serie (12-10-8-6), cada serie sugiere la suya. Al completar las series de un ejercicio se abre el siguiente.
 - Compartir una rutina (decidido el 30/12/2026):
   - Cada rutina tiene un botón para mandarla por un enlace (WhatsApp o lo que haya en el celular), también al terminar de crearla.
