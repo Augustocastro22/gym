@@ -6,7 +6,7 @@ import type { Exercise, RoutineItem, Workout, WorkoutSet } from '../data/types';
 import { unlockAudio } from '../lib/alerts';
 import { buildRows, plannedSets, previousText, targetText, type Draft } from '../lib/setRows';
 import { formatKg, formatLoad } from '../lib/stats';
-import { EquipmentIcon } from './EquipmentIcon';
+import { ExerciseThumb } from './ExerciseImage';
 import { Keypad } from './Keypad';
 import { parseNumber } from './Stepper';
 
@@ -137,9 +137,7 @@ export function SetTable({
   return (
     <section className="set-table" id={`ej-${exercise.id}`} aria-label={exercise.name}>
       <header className="set-table-head">
-        <span className="set-table-icon">
-          <EquipmentIcon type={equipment} size={30} />
-        </span>
+        <ExerciseThumb exercise={exercise} />
         <div className="set-table-name">
           <h2>{exercise.name}</h2>
           {subtitle && <span className="muted small">{subtitle}</span>}

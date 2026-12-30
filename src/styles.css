@@ -280,26 +280,6 @@ button:disabled {
 .exercise.expanded {
   border-color: var(--accent);
 }
-.exercise-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  text-align: left;
-  min-height: 44px;
-}
-.badge {
-  font-size: 0.8rem;
-  background: var(--surface-2);
-  padding: 4px 10px;
-  border-radius: 99px;
-  white-space: nowrap;
-}
-.last-time {
-  background: var(--surface-2);
-  padding: 8px 10px;
-  border-radius: 10px;
-}
 .sets {
   list-style: none;
   margin: 0;
@@ -314,26 +294,6 @@ button:disabled {
   gap: 12px;
   border-bottom: 1px solid var(--border);
   padding: 2px 0;
-}
-.set-num {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.set-value {
-  flex: 1;
-  font-weight: 600;
-}
-.editor {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 .stepper-label {
   font-size: 0.85rem;
@@ -658,10 +618,6 @@ details.card summary {
   background: var(--surface-2);
   border-radius: 8px;
 }
-.set-value {
-  text-align: left;
-  min-height: 40px;
-}
 .rest-setting {
   display: flex;
   flex-direction: column;
@@ -736,25 +692,6 @@ details.card summary {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-}
-.exercise-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.exercise-top .exercise-head {
-  flex: 1;
-  min-width: 0;
-}
-.equipment-button {
-  flex: none;
-  width: 52px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
 }
 .equipment-options {
   display: grid;
@@ -853,9 +790,6 @@ details.card summary {
   min-height: 28px;
   margin-bottom: 6px;
 }
-.equivalent {
-  text-align: center;
-}
 .plate-help {
   margin: 0;
 }
@@ -937,11 +871,25 @@ details.card summary {
   gap: 12px;
   margin-bottom: 8px;
 }
-.set-table-icon {
-  color: var(--muted);
+.thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
-  width: 32px;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  object-fit: cover;
 }
 .set-table-name {
   flex: 1;
@@ -1215,4 +1163,60 @@ details.card summary {
 }
 .workout .rest-timer .link {
   min-height: 48px;
+}
+/* Imagen de cada ejercicio */
+.image-icon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.image-button {
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.picker-row {
+  display: flex;
+  gap: 8px;
+}
+.picker-row .list-item {
+  flex: 1;
+  min-width: 0;
+}
+.exercise-figure {
+  margin: 0;
+}
+.exercise-figure img {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.exercise-figure figcaption {
+  font-size: 0.75rem;
+  text-align: center;
+}
+.exercise-figure a {
+  color: inherit;
+}
+.own-photo {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+  object-fit: contain;
+  border-radius: var(--radius);
+}
+.photo-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }

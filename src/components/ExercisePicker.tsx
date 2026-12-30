@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { createExercise, listExercises, normalizeName } from '../data/db';
+import { createExercise, listExercises, normalizeName, setPhoto } from '../data/db';
+import { otherNames } from '../data/defaults';
 import { equipmentOf, guessEquipment, type Equipment } from '../data/equipment';
 import { MUSCLE_GROUPS, groupLabel, type Exercise, type MuscleGroup } from '../data/types';
+import { matchExercise } from '../lib/matchExercise';
 import { EquipmentIcon } from './EquipmentIcon';
 import { EquipmentOptions } from './EquipmentOptions';
+import { ExerciseImageButton, PhotoField, hasImage, type NewPhoto } from './ExerciseImage';
 import { Sheet } from './Sheet';
 
 /**
@@ -18,7 +21,11 @@ export function ExercisePicker({
   onClose,
   initialQuery = '',
   initialGroup,
+  title = 'Agregar ejercicio',
+  canCreate = true,
 }: {
+  title?: string;
+  canCreate?: boolean;
   initialQuery?: string;
   initialGroup?: MuscleGroup;
   groups: MuscleGroup[];
@@ -29,12 +36,20 @@ export function ExercisePicker({
   const [query, setQuery] = useState(initialQuery);
   const [newGroup, setNewGroup] = useState<MuscleGroup>(initialGroup ?? groups[0] ?? 'otro');
   const [newEquipment, setNewEquipment] = useState<Equipment | null>(null); // null: lo que diga el nombre
+  const [newPhoto, setNewPhoto] = useState<NewPhoto | null>(null);
   const [creating, setCreating] = useState(false);
   const all = useLiveQuery(listExercises);
 
   const q = normalizeName(query);
   const searching = q.length > 0;
-  const available = (all ?? []).filter((e) => !exclude.includes(e.id) && normalizeName(e.name).includes(q));
+  /** Otro nombre por el que se lo encontró, si no fue por el principal. */
+  const foundAs = (e: Exercise) =>
+    searching && !normalizeName(e.name).includes(q) ? otherNames(e).find((n) => normalizeName(n).includes(q)) : undefined;
+  const available = (all ?? []).filter(
+    (e) => !exclude.includes(e.id) && (normalizeName(e.name).includes(q) || foundAs(e) !== undefined),
+  );
+  // Nada con esas letras: puede ser el mismo con otro nombre o mal escrito. Se pregunta antes de crear otro.
+  const similar = q.length > 2 && available.length === 0 ? matchExercise(query, all ?? []) : null;
   const exact = (all ?? []).find((e) => normalizeName(e.name) === q);
 
   // Sin músculos elegidos, o buscando, se muestran todos los grupos.
@@ -43,26 +58,31 @@ export function ExercisePicker({
 
   async function create() {
     const e = await createExercise(query, newGroup, newEquipment ?? undefined);
+    if (newPhoto) await setPhoto(e.id, newPhoto);
     onPick(e);
   }
 
   const item = (e: Exercise, showGroup: boolean) => (
-    <li key={e.id}>
+    <li key={e.id} className="picker-row">
       <button className="list-item" onClick={() => onPick(e)}>
         <span className="with-icon">
           <EquipmentIcon type={equipmentOf(e)} />
-          {e.name}
+          <span>
+            {e.name}
+            {foundAs(e) && <span className="muted small block">También: {foundAs(e)}</span>}
+          </span>
         </span>
         {showGroup && <span className="muted small">{groupLabel(e.group)}</span>}
       </button>
+      {hasImage(e) && <ExerciseImageButton exercise={e} />}
     </li>
   );
 
   return (
-    <Sheet title="Agregar ejercicio" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <input
         className="search"
-        placeholder="Buscar o escribir uno nuevo"
+        placeholder={canCreate ? 'Buscar o escribir uno nuevo' : 'Buscar'}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -72,6 +92,16 @@ export function ExercisePicker({
       />
 
       {exact && exclude.includes(exact.id) && <p className="muted small">«{exact.name}» ya está en este entrenamiento.</p>}
+
+      {similar && !exact && exclude.includes(similar.id) && (
+        <p className="muted small">«{similar.name}» puede ser el mismo, y ya está en este entrenamiento.</p>
+      )}
+      {similar && !exact && !exclude.includes(similar.id) && (
+        <section>
+          <h3 className="section-title">¿Es este?</h3>
+          <ul className="list">{item(similar, true)}</ul>
+        </section>
+      )}
 
       <div className="picker-list">
         {shownGroups.map((g) => {
@@ -95,9 +125,9 @@ export function ExercisePicker({
         )}
       </div>
 
-      {searching && !exact && (
+      {canCreate && searching && !exact && (
         <div className="create-box">
-          {available.length > 0 && !creating ? (
+          {(available.length > 0 || similar) && !creating ? (
             <button className="link" onClick={() => setCreating(true)}>
               + Crear «{query.trim()}» como ejercicio nuevo
             </button>
@@ -119,6 +149,7 @@ export function ExercisePicker({
               </div>
               <p className="small">¿Con qué se hace?</p>
               <EquipmentOptions value={newEquipment ?? guessEquipment(query)} onChange={setNewEquipment} />
+              <PhotoField value={newPhoto} onChange={setNewPhoto} />
               <button className="primary" onClick={create}>
                 Crear y agregar
               </button>

@@ -9,6 +9,18 @@ Proyecto **gym** (organización "Gym", plan gratis, São Paulo): https://supabas
 - **Direcciones permitidas** (Authentication → URL Configuration): la principal es `https://gymrats-app.vercel.app/`; también están `gym-zeta-jade.vercel.app`, GitHub Pages y `http://localhost:5173`. Si la app se publica en otra dirección, hay que sumarla ahí.
 - **Dirección y clave pública** en `src/data/cloudConfig.ts`. Esa clave está hecha para ir en la app. **Nunca** poner la *secret key* ni la *service_role*.
 
+## Falta correr: fotos de los ejercicios (30/12/2026)
+
+Las fotos propias se guardan en Storage, en la carpeta privada `exercise-photos`. Para crearla:
+
+1. En el proyecto, abrir **SQL Editor → New query**.
+2. Pegar todo `supabase/schema.sql` y tocar **Run**. Se puede volver a correr entero: no borra datos.
+3. En **Storage** tiene que aparecer `exercise-photos`, sin la marca de pública.
+
+Hasta entonces las fotos quedan solo en el celular, y suben solas después. Lo demás se sincroniza igual.
+
+El plan gratis da 1 GB para archivos y 5 GB de descarga por mes. Cada foto pesa como mucho unos 200 KB (con el bucket no deja subir más de 1 MB), así que entran unas 5000.
+
 ## Quién puede crear una cuenta
 
 El servicio de mail gratis de Supabase solo manda a los emails de los miembros de la organización "Gym". Como hay que confirmar el email, en la práctica nadie más puede crearse una cuenta con contraseña. Para que entre otra persona, lo más simple es Google (ver abajo). Para que use contraseña: invitarla en Organization → Team, lo que le da acceso al proyecto, o conectar un servicio de mail propio (Authentication → Emails → SMTP Settings).

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { RoutineForm, toRoutineDraft, type Draft } from '../components/RoutineForm';
-import { createRoutine, listExercises } from '../data/db';
+import { createRoutine, learnName, listExercises } from '../data/db';
 import { sortGroups, type Exercise, type MuscleGroup } from '../data/types';
 import { newId } from '../lib/ids';
 import { guessGroup, matchExercise } from '../lib/matchExercise';
@@ -74,6 +74,8 @@ export function ImportRoutine() {
     const toSave = step.drafts.map(toRoutineDraft).filter((d) => d.items.length > 0);
     const ids: string[] = [];
     for (const d of toSave) ids.push((await createRoutine(d)).id);
+    // Si se eligió a mano a qué ejercicio corresponde un renglón, la próxima se reconoce solo.
+    for (const i of step.drafts.flatMap((d) => d.items)) if (i.exerciseId && i.readName) await learnName(i.exerciseId, i.readName);
     go(`/rutinas/${ids.join(',')}`); // ahí se ofrece compartirlas
   }
 

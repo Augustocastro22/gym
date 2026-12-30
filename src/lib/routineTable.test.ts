@@ -1,5 +1,7 @@
 // Rutinas en tabla. El texto es el que devolvió el lector con una foto real (30/12/2026), con sus errores.
 import { describe, expect, it } from 'vitest';
+import { CATALOG } from '../data/defaults';
+import { matchExercise } from './matchExercise';
 import { isSplitTable, parseLine, parseRoutineText } from './routineText';
 
 const PHOTO = `DIA 1 PECHO-BICEPS
@@ -51,6 +53,20 @@ const short = (text: string) =>
   parseRoutineText(text).map((r) => [r.name, ...r.items.map((i) => `${i.name}: ${i.sets} x ${i.reps}`)]);
 
 describe('rutina en tabla', () => {
+  it('la app conoce todos los ejercicios de la foto', () => {
+    const found = Object.fromEntries(
+      parseRoutineText(PHOTO).flatMap((r) => r.items.map((i) => [i.name, matchExercise(i.name, CATALOG)?.name])),
+    );
+    expect(Object.keys(found)).toHaveLength(35);
+    expect(Object.entries(found).filter(([, name]) => !name)).toEqual([]);
+    expect(found).toMatchObject({
+      'Press frontal con manc': 'Press de hombros con mancuernas',
+      'Curl con barra W': 'Curl con barra Z',
+      'Curl con soga polea': 'Curl martillo en polea con soga',
+      'Vuelo lateral con rotación': 'Vuelos laterales con rotación',
+    });
+  });
+
   it('lee la foto real completa', () => {
     expect(short(PHOTO)).toEqual([
       [

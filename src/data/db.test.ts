@@ -284,19 +284,31 @@ describe('mancuernas, barra, ladrillos y discos', () => {
   it('los ejercicios que trae la app ya vienen clasificados', async () => {
     await ensureDefaults();
     const by = new Map((await listExercises()).map((e) => [e.name, equipmentOf(e)]));
-    const names = (type: string) => [...by].filter(([, t]) => t === type).map(([n]) => n).sort((a, b) => a.localeCompare(b, 'es'));
-    expect(names('discos')).toEqual(['Giros rusos con disco', 'Prensa', 'Sentadilla hack']);
-    expect(names('barra')).toEqual([
-      'Curl con barra', 'Curl con barra Z', 'Curl en banco Scott', 'Hip thrust', 'Peso muerto', 'Peso muerto rumano',
-      'Press banca agarre cerrado', 'Press banca con barra', 'Press banca declinado con barra', 'Press banca inclinado con barra',
-      'Press francés', 'Press militar con barra', 'Remo al mentón', 'Remo con barra', 'Sentadilla con barra',
-    ]);
-    expect(names('mancuernas')).toEqual([
-      'Aperturas con mancuernas', 'Curl alternado con mancuernas', 'Curl concentrado', 'Curl martillo', 'Encogimientos con mancuernas',
+    const sorted = (list: string[]) => list.sort((a, b) => a.localeCompare(b, 'es'));
+    const names = (type: string) => sorted([...by].filter(([, t]) => t === type).map(([n]) => n));
+    expect(names('discos')).toEqual(sorted([
+      'Prensa', 'Sentadilla hack', 'Press inclinado Hammer', 'Remo Hammer', 'Remo con barra T', 'Vuelos frontales con disco',
+      'Gemelos sentado', 'Gemelos en prensa', 'Giros rusos con disco',
+      // Sin peso, o con un disco encima
+      'Espinales', 'Espinales en banco', 'Abdominales cortos', 'Abdominales bisagra', 'Abdominales acordeón', 'Abdominales a una pierna',
+      'Elevación de piernas colgado', 'Toque de talones', 'Plancha', 'Plancha lateral', 'Bird dog',
+    ]));
+    expect(names('barra')).toEqual(sorted([
+      'Curl con barra', 'Curl con barra Z', 'Curl en banco Scott', 'Curl invertido con barra', 'Hip thrust', 'Peso muerto',
+      'Peso muerto rumano', 'Peso muerto sumo', 'Press banca agarre cerrado', 'Press banca con barra', 'Press banca declinado con barra',
+      'Press banca inclinado con barra', 'Press banca en Smith', 'Press francés', 'Press militar con barra', 'Remo al mentón',
+      'Remo con barra', 'Encogimientos con barra', 'Dominadas australianas', 'Sentadilla con barra', 'Sentadilla al cajón',
+      'Sentadilla en Smith', 'Sentadilla frontal',
+    ]));
+    expect(names('mancuernas')).toEqual(sorted([
+      'Aperturas con mancuernas', 'Aperturas inclinadas con mancuernas', 'Aperturas declinadas con mancuernas', 'Pullover con mancuerna',
+      'Curl alternado con mancuernas', 'Curl alternado en banco inclinado', 'Curl concentrado', 'Curl martillo', 'Encogimientos con mancuernas',
       'Estocadas con mancuernas', 'Extensión de tríceps con mancuerna', 'Pájaros', 'Patada de tríceps', 'Press Arnold',
-      'Press de hombros con mancuernas', 'Press inclinado con mancuernas', 'Press plano con mancuernas', 'Remo con mancuerna',
-      'Sentadilla búlgara', 'Vuelos frontales', 'Vuelos laterales',
-    ]);
+      'Press de hombros con mancuernas', 'Press inclinado con mancuernas', 'Press plano con mancuernas', 'Press declinado con mancuernas',
+      'Press francés con mancuernas', 'Remo con mancuerna', 'Remo con mancuernas en banco inclinado', 'Peso muerto rumano con mancuernas',
+      'Sentadilla búlgara', 'Sentadilla goblet', 'Sentadilla sumo con mancuerna', 'Subidas al cajón con mancuernas',
+      'Vuelos frontales', 'Vuelos laterales', 'Vuelos laterales con rotación',
+    ]));
     for (const n of ['Peck deck', 'Jalón al pecho', 'Tríceps en polea con barra', 'Sillón de cuádriceps']) expect(by.get(n)).toBe('ladrillos');
   });
 

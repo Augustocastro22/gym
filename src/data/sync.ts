@@ -4,7 +4,7 @@
 // - Bajar: lo que llegó a la nube desde la última bajada. El celular solo lo guarda si es más nuevo.
 // Los dos cortes tienen un margen para atrás: volver a mandar algo no cambia nada.
 
-import { SYNCED_KINDS, db, ensureDefaults, getMeta, mergeRecords, setMeta, syncedTable, type Kind } from './db';
+import { SYNCED_KINDS, db, ensureDefaults, getMeta, mergeRecords, setMeta, syncedTable, tidyExercises, type Kind } from './db';
 import type { Base } from './types';
 
 export interface PushRow {
@@ -49,9 +49,9 @@ export async function claimPhone(userId: string): Promise<void> {
   const before = await getMeta('sync:user');
   if (before === userId) return;
   if (before) {
-    const tables = SYNCED_KINDS.map(syncedTable);
-    await db.transaction('rw', [...tables, db.meta], async () => {
-      for (const table of [...tables, db.meta]) await table.clear();
+    const tables = [...SYNCED_KINDS.map(syncedTable), db.photos, db.meta];
+    await db.transaction('rw', tables, async () => {
+      for (const table of tables) await table.clear();
     });
     await ensureDefaults();
   }
@@ -91,6 +91,8 @@ export async function syncOnce(remote: Remote, userId: string): Promise<SyncResu
   } finally {
     applyingRemote = false;
   }
+  // Lo que se acomoda acá sí es un cambio del celular: se sube en la próxima.
+  if (changed > 0) await tidyExercises();
   const newestPulled = pulled.reduce(
     (max, r) => (Date.parse(r.syncedAt) > Date.parse(max) ? r.syncedAt : max),
     pulledUpTo ?? new Date(0).toISOString(),

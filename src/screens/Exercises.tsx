@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { EquipmentIcon } from '../components/EquipmentIcon';
+import { NameSuggestions } from '../components/NameSuggestions';
 import { allSets, listExercises } from '../data/db';
 import { equipmentOf } from '../data/equipment';
 import { MUSCLE_GROUPS } from '../data/types';
@@ -24,6 +25,7 @@ export function Exercises() {
       <header className="top">
         <h1>Avance</h1>
       </header>
+      <NameSuggestions />
       {lastDates.size === 0 && (
         <p className="muted">Cuando cargues tu primer entrenamiento, acá vas a ver el avance de cada ejercicio.</p>
       )}

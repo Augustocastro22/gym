@@ -1,7 +1,7 @@
 // Busca, entre los ejercicios guardados, el que corresponde a un nombre leído de una rutina.
 // Entiende abreviaturas comunes ("c/ manc", "press bca") y errores chicos de lectura ("Prcss").
 
-import { DEFAULT_EXERCISES } from '../data/defaults';
+import { CATALOG, catalogOf, otherNames, seedId, type CatalogEntry } from '../data/defaults';
 import type { MuscleGroup } from '../data/types';
 import { plain } from './routineText';
 
@@ -9,6 +9,7 @@ interface Candidate {
   id: string;
   name: string;
   group: MuscleGroup;
+  aliases?: string[];
 }
 
 const ABBREVIATIONS: Record<string, string> = {
@@ -46,6 +47,15 @@ const STOPWORDS = new Set(['de', 'del', 'con', 'en', 'la', 'el', 'al', 'a', 'los
 
 /** Palabras clave de un nombre: sin tildes, sin palabras de relleno, abreviaturas expandidas y en singular. */
 export function keywords(name: string): string[] {
+  let words = known.get(name);
+  if (!words) known.set(name, (words = splitKeywords(name)));
+  return words;
+}
+
+// Al leer una rutina se compara cada renglón con todos los nombres: no se separan de nuevo cada vez.
+const known = new Map<string, string[]>();
+
+function splitKeywords(name: string): string[] {
   const text = plain(name).replace(/\bc\//g, 'con ').replace(/\bp\//g, 'para ');
   const words = text.split(/[^a-z0-9]+/).filter(Boolean);
   const out: string[] = [];
@@ -82,7 +92,9 @@ function similarWord(a: string, b: string): boolean {
   if (a.length < 4 || b.length < 4) return false;
   // "lateral" y "laterales", o un error de una letra en palabras largas
   if (a.startsWith(b) || b.startsWith(a)) return Math.min(a.length, b.length) >= 5;
-  return 1 - levenshtein(a, b) / Math.max(a.length, b.length) >= 0.75;
+  const longest = Math.max(a.length, b.length);
+  if (Math.abs(a.length - b.length) > longest * 0.25) return false; // ni contando solo las letras de más
+  return 1 - levenshtein(a, b) / longest >= 0.75;
 }
 
 /** Parecido entre dos nombres, de 0 a 1. */
@@ -103,29 +115,56 @@ export function similarity(a: string, b: string): number {
 }
 
 // Para desempatar, los ejercicios más comunes van primero (el orden de la lista inicial).
-const COMMON = Object.values(DEFAULT_EXERCISES).flat().map(plain);
+const COMMON = CATALOG.map((e) => plain(e.name));
 const commonness = (name: string) => {
   const i = COMMON.indexOf(plain(name));
   return i < 0 ? COMMON.length : i;
 };
 
 export const MATCH_THRESHOLD = 0.6;
+// Los otros nombres suelen ser cortos ("copa", "serrucho"): se les pide más parecido para no confundir.
+const ALIAS_THRESHOLD = 0.8;
 
-/** El ejercicio más parecido, si se parece lo suficiente. */
+/** Si el nombre es exactamente uno de los del ejercicio. Lo que enseñó la persona manda; después, el principal. */
+function exactness(key: string, e: Candidate): number {
+  if (e.aliases?.some((a) => seedId(a) === key)) return 3;
+  if (seedId(e.name) === key) return 2;
+  return otherNames(e).some((a) => seedId(a) === key) ? 1 : 0;
+}
+
+/** Parecido entre lo que se leyó y un ejercicio, por su nombre o por cualquiera de los otros. */
+function likeness(name: string, e: Candidate): number {
+  const byAlias = Math.max(0, ...otherNames(e).map((a) => similarity(name, a)));
+  return Math.max(similarity(name, e.name), byAlias >= ALIAS_THRESHOLD ? byAlias : 0);
+}
+
+/** El ejercicio con ese nombre, o el más parecido si se parece lo suficiente. */
 export function matchExercise<T extends Candidate>(name: string, exercises: T[]): T | null {
-  let best: T | null = null;
-  let bestScore = 0;
+  const key = seedId(name);
+  return best(exercises, (e) => exactness(key, e), 1) ?? best(exercises, (e) => likeness(name, e), MATCH_THRESHOLD);
+}
+
+function best<T extends Candidate>(exercises: T[], score: (e: T) => number, min: number): T | null {
+  let found: T | null = null;
+  let top = 0;
   for (const e of exercises) {
-    const score = similarity(name, e.name);
-    if (
-      score > bestScore + 1e-9 ||
-      (Math.abs(score - bestScore) < 1e-9 && best && commonness(e.name) < commonness(best.name))
-    ) {
-      best = e;
-      bestScore = score;
+    const s = score(e);
+    if (s > top + 1e-9 || (Math.abs(s - top) < 1e-9 && found && commonness(e.name) < commonness(found.name))) {
+      found = e;
+      top = s;
     }
   }
-  return bestScore >= MATCH_THRESHOLD ? best : null;
+  return top >= min ? found : null;
+}
+
+/**
+ * Para un ejercicio creado por la persona: cuál de los que trae la app es, si es el mismo con otro nombre
+ * ("Depresiones") o mal escrito ("Remmo Hammer"). Nada si ya se llama igual.
+ */
+export function betterName(e: Candidate): CatalogEntry | null {
+  if (e.id.startsWith('seed-')) return null;
+  const entry = catalogOf(e) ?? CATALOG.find((c) => similarity(e.name, c.name) > 0.999);
+  return entry && entry.id !== seedId(e.name) ? entry : null;
 }
 
 const GROUP_HINTS: [RegExp, MuscleGroup][] = [
