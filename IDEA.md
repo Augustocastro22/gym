@@ -29,7 +29,8 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Quien ya tenía algunos de los días guarda solo los que le faltan, en la misma rutina.
   - Cada rutina tiene un botón para mandarla por un enlace (WhatsApp o lo que haya en el celular), también al terminar de crearla.
   - Se manda con un mensaje que dice qué días trae y cuántos ejercicios tiene cada uno, y el enlace al final. También se puede copiar todo junto para pegarlo donde se quiera (30/12/2026).
-  - La rutina viaja entera adentro del enlace: no se sube a ningún lado y no hace falta una tabla en la nube. Con 12 ejercicios son unos 420 caracteres.
+  - El enlace es corto: lleva un código de 10 letras y la rutina se guarda en la nube (30/12/2026; antes viajaba entera adentro y quedaba larguísimo). La copia no lleva nombre ni email, y la ve quien tenga el enlace y entre a la app.
+  - Si no se puede subir (sin internet, por ejemplo), sale el enlace largo con la rutina adentro. Los largos que ya se mandaron siguen andando.
   - El que lo abre recibe una copia propia: la revisa y se guarda solo si toca el botón. Si después uno de los dos la cambia, la del otro no cambia.
   - Los ejercicios creados a mano viajan con nombre, músculo y equipo. Si el otro ya tiene uno con el mismo nombre, se usa el suyo.
   - Si ya la tenía guardada, avisa en vez de duplicarla. Si la suya cambió, puede guardar también la del enlace.

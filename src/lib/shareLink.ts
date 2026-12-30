@@ -1,5 +1,6 @@
-// Enlace para pasarle una rutina a otra persona, con uno o varios días. La rutina viaja entera adentro del enlace, comprimida:
-// no se sube a ningún lado y el que la recibe se queda con una copia propia.
+// Enlace para pasarle una rutina a otra persona, con uno o varios días. El que la recibe se queda con una copia propia.
+// Lo normal es que el enlace lleve solo un código y la rutina esté en la nube (letra "n", ver share.ts). Si no se
+// puede subir, viaja entera adentro del enlace, comprimida. En los dos casos se escribe igual: encodeDays().
 //
 // Lo que llega en un enlace es de afuera: decodeDays() revisa todo antes de devolverlo.
 
@@ -29,7 +30,7 @@ export interface SharedRoutine {
 export class ShareLinkError extends Error {}
 
 const TOO_LONG = 'La rutina es demasiado larga para compartirla. Probá con menos días.';
-const BROKEN = 'El enlace está incompleto o roto. Pedile a quien te lo mandó que comparta la rutina de nuevo.';
+export const BROKEN = 'El enlace está incompleto o roto. Pedile a quien te lo mandó que comparta la rutina de nuevo.';
 const NEWER = 'Este enlace es de una versión más nueva de la app. Cerrá la app, volvé a abrirla y probá otra vez.';
 const OLD_BROWSER = 'Este navegador es muy viejo para abrir el enlace. Actualizá el celular o probá con otro navegador.';
 
@@ -39,6 +40,7 @@ const PLAIN = 'p'; // si el celular no sabe comprimir
 // Los de arriba traen un solo día, y así los abren también las versiones viejas de la app. Con varios días:
 const DAYS_COMPRESSED = 'd';
 const DAYS_PLAIN = 'e';
+const IN_CLOUD = 'n'; // lo que sigue es el código de la rutina en la nube
 
 const MAX_CODE = 12_000; // caracteres del enlace
 const MAX_BYTES = 40_000; // ya descomprimido
@@ -68,6 +70,16 @@ const byCode = <T extends string>(codes: Record<T, string>, code: unknown) =>
 /** Sin saltos de línea ni caracteres de control, y con un largo máximo. */
 const cleanText = (s: string, max: number) =>
   [...s.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+
+/** Lo que va en el enlace para una rutina guardada en la nube con ese código. */
+export const cloudCode = (id: string) => IN_CLOUD + id;
+
+/** El código en la nube, o null si la rutina viaja adentro del enlace. */
+export function cloudId(code: string): string | null {
+  if (code[0] !== IN_CLOUD) return null;
+  if (!/^[A-Za-z0-9]{6,20}$/.test(code.slice(1))) throw new ShareLinkError(BROKEN);
+  return code.slice(1);
+}
 
 // ---------- Armar ----------
 

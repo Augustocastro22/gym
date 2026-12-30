@@ -1,9 +1,10 @@
 // Compartir el enlace de una rutina (uno o varios días) con el menú del celular, o copiarlo.
 
+import { downloadShare, uploadShare } from '../data/cloud';
 import { routineToShare } from '../data/db';
 import { daysLabel } from '../data/plans';
 import { appUrl, sharedPath } from '../router';
-import { encodeDays, type SharedRoutine } from './shareLink';
+import { BROKEN, ShareLinkError, cloudCode, cloudId, decodeDays, encodeDays, type SharedRoutine } from './shareLink';
 
 export type ShareResult = 'shared' | 'copied' | 'cancelled';
 
@@ -26,13 +27,35 @@ export function shareMessage(days: Pick<SharedRoutine, 'name' | 'items'>[], url:
   return { title, url, text: `${intro}\n\nTocá el enlace para verla y guardarla en la app:\n${url}` };
 }
 
+/** El enlace corto si la rutina se pudo subir; si no, uno largo que la lleva adentro y anda igual. */
+async function linkCode(days: SharedRoutine[]): Promise<string> {
+  const data = await encodeDays(days);
+  const id = await uploadShare(data);
+  return id ? cloudCode(id) : data;
+}
+
+/** Los días de la rutina de un enlace, corto o largo. */
+export async function openShared(code: string): Promise<SharedRoutine[]> {
+  const id = cloudId(code);
+  if (!id) return decodeDays(code);
+  let data: string | null;
+  try {
+    data = await downloadShare(id);
+  } catch (e) {
+    console.error(e);
+    throw new ShareLinkError('No se pudo traer la rutina. Revisá tu conexión a internet y probá de nuevo.');
+  }
+  if (!data) throw new ShareLinkError(BROKEN);
+  return decodeDays(data);
+}
+
 /** El enlace sale de la dirección en la que se está usando la app, así anda igual en Vercel y en GitHub Pages. */
 export async function routineLink(dayIds: string[]): Promise<ShareMessage> {
   const days = (await Promise.all(dayIds.map(routineToShare))).filter((d) => d !== undefined);
   if (days.length === 0) throw new Error('No se encontró la rutina.');
   const empty = days.find((d) => d.items.length === 0);
   if (empty) throw new Error(`«${empty.name}» no tiene ejercicios para compartir.`);
-  return shareMessage(days, `${appUrl()}#${sharedPath(await encodeDays(days))}`);
+  return shareMessage(days, `${appUrl()}#${sharedPath(await linkCode(days))}`);
 }
 
 export const canShare = () => typeof navigator.share === 'function';

@@ -17,6 +17,10 @@ Si la carpeta faltara, las fotos quedan en el celular y suben solas después. Lo
 
 El plan gratis da 1 GB para archivos y 5 GB de descarga por mes. Cada foto pesa unos 200 KB como mucho (la carpeta no acepta más de 1 MB), así que entran unas 5000.
 
+## Rutinas compartidas (30/12/2026)
+
+Los enlaces cortos usan la tabla `shared_links` y las funciones `share_link` y `open_link`, que crea `schema.sql`. **Falta volver a correr el archivo** en SQL Editor para que existan. Hasta entonces la app sigue mandando el enlace largo.
+
 ## Quién puede crear una cuenta
 
 El servicio de mail gratis de Supabase solo manda a los emails de los miembros de la organización "Gym". Como hay que confirmar el email, en la práctica nadie más puede crearse una cuenta con contraseña. Para que entre otra persona, lo más simple es Google (ver abajo). Para que use contraseña: invitarla en Organization → Team, lo que le da acceso al proyecto, o conectar un servicio de mail propio (Authentication → Emails → SMTP Settings).

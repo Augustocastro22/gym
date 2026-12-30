@@ -113,7 +113,7 @@ function ShareSheet({ plan, onClose, onCopied }: { plan: Plan; onClose: () => vo
       {error && <p className="message error">{error}</p>}
       {canShare() && (
         <button className="primary big" onClick={() => run(sendMessage)} disabled={!message}>
-          {ids.length === 0 ? 'Elegí al menos un día' : `Compartir ${daysLabel(ids.length)}`}
+          {ids.length === 0 ? 'Elegí al menos un día' : !message && !error ? 'Preparando el enlace…' : `Compartir ${daysLabel(ids.length)}`}
         </button>
       )}
       <button className={`${canShare() ? 'secondary' : 'primary'} big`} onClick={() => run(copyMessage)} disabled={!message}>

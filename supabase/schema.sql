@@ -94,3 +94,64 @@ drop policy if exists "borrar mis fotos" on storage.objects;
 create policy "borrar mis fotos" on storage.objects
   for delete to authenticated
   using (bucket_id = 'exercise-photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Rutinas compartidas por enlace (30/12/2026). El enlace lleva solo un código, y acá está la rutina,
+-- escrita igual que en los enlaces largos (ver src/lib/shareLink.ts).
+-- La tabla no se puede leer ni recorrer: solo se entra por las dos funciones de abajo.
+create table if not exists public.shared_links (
+  code text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  data text not null check (length(data) between 2 and 12000 and data ~ '^[A-Za-z0-9_-]+$'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists shared_links_user on public.shared_links (user_id);
+
+alter table public.shared_links enable row level security;
+revoke all on public.shared_links from public, anon, authenticated;
+
+-- Guarda una rutina y devuelve su código. Sale del contenido: compartir dos veces lo mismo da el mismo.
+create or replace function public.share_link(p_data text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_code text := substr(translate(encode(sha256(convert_to(p_data, 'UTF8')), 'base64'), '+/', 'xy'), 1, 10);
+begin
+  if v_user is null then
+    raise exception 'Hay que entrar a la cuenta para compartir.';
+  end if;
+  if exists (select 1 from public.shared_links where code = v_code and data = p_data) then
+    return v_code;
+  end if;
+  if (select count(*) from public.shared_links where user_id = v_user) >= 1000 then
+    raise exception 'Demasiadas rutinas compartidas.';
+  end if;
+  insert into public.shared_links (code, user_id, data) values (v_code, v_user, p_data)
+  on conflict (code) do nothing;
+  -- Que el código sea de esta rutina y no de otra, aunque sea casi imposible.
+  if not exists (select 1 from public.shared_links where code = v_code and data = p_data) then
+    raise exception 'No se pudo crear el enlace.';
+  end if;
+  return v_code;
+end;
+$$;
+
+-- La rutina de un código, o nada si no existe. Para verla hay que tener el código y haber entrado.
+create or replace function public.open_link(p_code text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select data from public.shared_links where code = p_code;
+$$;
+
+revoke all on function public.share_link(text) from public, anon;
+revoke all on function public.open_link(text) from public, anon;
+grant execute on function public.share_link(text) to authenticated;
+grant execute on function public.open_link(text) to authenticated;

@@ -6,7 +6,8 @@ import { previewShared, saveSharedDays, type SharedPreview } from '../data/db';
 import { equipmentOf, guessEquipment } from '../data/equipment';
 import { daysLabel } from '../data/plans';
 import { groupLabel, groupsLabel } from '../data/types';
-import { decodeDays, type SharedItem, type SharedRoutine } from '../lib/shareLink';
+import { openShared } from '../lib/share';
+import type { SharedItem, SharedRoutine } from '../lib/shareLink';
 import { go } from '../router';
 
 const isInstalled = () =>
@@ -24,17 +25,19 @@ export function SharedRoutineScreen({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
-    decodeDays(code).then(
+    setError(null);
+    openShared(code).then(
       (d) => current && setDays(d),
       (e: Error) => current && setError(e.message),
     );
     return () => {
       current = false;
     };
-  }, [code]);
+  }, [code, attempt]);
 
   const previews = useLiveQuery(async () => (days ? Promise.all(days.map(previewShared)) : undefined), [days]);
 
@@ -70,6 +73,11 @@ export function SharedRoutineScreen({ code }: { code: string }) {
       </header>
 
       {error && <p className="message error">{error}</p>}
+      {!days && error && (
+        <button className="secondary big" onClick={() => setAttempt((n) => n + 1)}>
+          Probar de nuevo
+        </button>
+      )}
       {!days && !error && <p className="muted">Abriendo la rutina…</p>}
 
       {days && previews && (

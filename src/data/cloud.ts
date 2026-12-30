@@ -173,6 +173,29 @@ async function syncAs(id: string): Promise<void> {
   }
 }
 
+// ---------- Rutinas compartidas ----------
+
+const SHARE_MAX_MS = 5_000;
+
+/** Guarda una rutina para compartirla y devuelve su código, o null si ahora no se puede (sin conexión, por ejemplo). */
+export async function uploadShare(data: string): Promise<string | null> {
+  if (!client || !userId || !navigator.onLine) return null;
+  const upload = client.rpc('share_link', { p_data: data }).then(
+    ({ data: id, error }) => (!error && typeof id === 'string' ? id : null),
+    () => null,
+  );
+  const wait = new Promise<null>((done) => window.setTimeout(() => done(null), SHARE_MAX_MS));
+  return Promise.race([upload, wait]);
+}
+
+/** La rutina de un código, o null si no existe. Tira un error si no se pudo preguntar. */
+export async function downloadShare(id: string): Promise<string | null> {
+  if (!client) throw new Error('La nube no está configurada.');
+  const { data, error } = await client.rpc('open_link', { p_code: id });
+  if (error) throw error;
+  return typeof data === 'string' ? data : null;
+}
+
 // ---------- Quién está usando la app ----------
 
 const AUTH_KEY = 'gym-auth';
