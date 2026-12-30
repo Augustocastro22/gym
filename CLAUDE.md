@@ -8,9 +8,9 @@
 
 Primera versión armada (17/12/2026): meta semanal, carga serie por serie, avance por ejercicio (historial y gráfico de volumen) y copia de seguridad.
 
-Publicada en https://augustocastro22.github.io/gym/ (GitHub Pages, repositorio público `Augustocastro22/gym`). Cada push a `main` corre las pruebas y publica (`.github/workflows/deploy.yml`). También se publica sola en Vercel: https://gym-zeta-jade.vercel.app (proyecto `gym`). La app compila con base `/gym/`; en desarrollo y en Vercel (variable `VERCEL`) usa `/`.
+Dirección principal: https://gymrats-app.vercel.app (Vercel, proyecto `gym`; `gym-zeta-jade.vercel.app` es la misma app). También en https://augustocastro22.github.io/gym/ (GitHub Pages, repositorio público `Augustocastro22/gym`), que fue la primera. Cada push a `main` corre las pruebas y publica en las dos (`vercel.json` y `.github/workflows/deploy.yml`). La app compila con base `/gym/`; en desarrollo y en Vercel (variable `VERCEL`) usa `/`.
 
-El usuario guarda datos reales en su celular para esa dirección: no cambiar la dirección, el nombre de la base (`gym-tracker`) ni su esquema sin una migración de Dexie (`this.version(2)...`).
+El usuario guarda datos reales en su celular atados a la dirección (al 30/12/2026, en la de GitHub Pages, hasta que se pase a la de Vercel): no apagar ni cambiar ninguna de las dos sin que lo confirme, ni cambiar el nombre de la base (`gym-tracker`) ni su esquema sin una migración de Dexie (`this.version(2)...`).
 
 ## Cómo está hecha
 

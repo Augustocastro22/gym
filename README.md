@@ -2,7 +2,7 @@
 
 App web para el celular para registrar entrenamientos: peso y repeticiones de cada serie, rutinas, meta de días por semana y avance por ejercicio.
 
-App: https://augustocastro22.github.io/gym/
+App: https://gymrats-app.vercel.app/
 
 - Los datos se guardan en el celular (IndexedDB). Desde la pestaña "Datos" se guarda y se vuelve a cargar una copia de seguridad.
 - Funciona sin conexión y se puede agregar a la pantalla de inicio.
@@ -22,7 +22,7 @@ npm run build   # revisa tipos y compila
 
 No hace falta ninguna clave: sin entrar a una cuenta, la app funciona completa y guarda todo en el navegador.
 
-Para proponer cambios: crear una rama y abrir un pull request. **Cada cambio que llega a `main` se publica solo** (`.github/workflows/deploy.yml` corre las pruebas y publica en GitHub Pages) y también en Vercel (https://gym-zeta-jade.vercel.app). Vercel arma además una vista previa de cada rama.
+Para proponer cambios: crear una rama y abrir un pull request. **Cada cambio que llega a `main` se publica solo** en Vercel, si pasan las pruebas (`vercel.json`), y también en GitHub Pages (`.github/workflows/deploy.yml`). Vercel arma además una vista previa de cada rama.
 
 ## Qué leer
 

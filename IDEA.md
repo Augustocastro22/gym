@@ -1,6 +1,6 @@
 # App de seguimiento del gimnasio
 
-Estado: primera versión publicada en https://augustocastro22.github.io/gym/ (17/12/2026).
+Estado: primera versión publicada (17/12/2026). Dirección principal: https://gymrats-app.vercel.app/ (desde el 30/12/2026).
 
 ## Objetivo
 
@@ -56,7 +56,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Al entrar por primera vez se sube todo lo que ya está en el celular.
   - El plan gratis de Supabase pausa el proyecto después de una semana sin uso. Los datos no se pierden: se reactiva desde supabase.com y, mientras tanto, la app sigue andando en el celular.
 
-- También se publica en Vercel, en https://gym-zeta-jade.vercel.app (pedido el 30/12/2026). La dirección del celular sigue siendo la de GitHub Pages: los datos guardados no pasan solos de una dirección a otra.
+- La dirección principal pasa a ser la de Vercel, https://gymrats-app.vercel.app (decidido el 30/12/2026). La de GitHub Pages sigue andando hasta que los datos del celular estén pasados: no pasan solos de una dirección a otra, hay que entrar con la misma cuenta en las dos.
 - El repositorio se comparte con otra persona para que también trabaje en la app (decidido el 30/12/2026).
 
 ## Reglas para poder pasar a la nube sin rehacer todo
@@ -88,4 +88,4 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-1. **Dirección definitiva:** hoy está publicada en GitHub Pages y en Vercel. Los datos del celular están en la de GitHub Pages.
+1. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.

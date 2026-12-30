@@ -6,7 +6,7 @@ Proyecto **gym** (organización "Gym", plan gratis, São Paulo): https://supabas
 
 - **Tabla y permisos:** `schema.sql`, corrido en SQL Editor. Se puede volver a correr sin romper nada. Cada usuario ve y cambia solo lo suyo.
 - **Entrar con email y contraseña:** activado, con confirmación del email por un link.
-- **Direcciones permitidas** (Authentication → URL Configuration): GitHub Pages, Vercel y `http://localhost:5173`. Si la app se publica en otra dirección, hay que sumarla ahí.
+- **Direcciones permitidas** (Authentication → URL Configuration): la principal es `https://gymrats-app.vercel.app/`; también están `gym-zeta-jade.vercel.app`, GitHub Pages y `http://localhost:5173`. Si la app se publica en otra dirección, hay que sumarla ahí.
 - **Dirección y clave pública** en `src/data/cloudConfig.ts`. Esa clave está hecha para ir en la app. **Nunca** poner la *secret key* ni la *service_role*.
 
 ## Quién puede crear una cuenta
