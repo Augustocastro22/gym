@@ -64,7 +64,9 @@ export function SetTable({
   const nextIndex = rows.findIndex((r) => !r.set);
 
   const editing = cell ? rows[cell.row] : undefined;
-  const value = cell && editing ? ((editing.set ? typed : null) ?? editing[cell.field]) : '';
+  // Mientras se escribe se ve tal cual, aunque esté vacío.
+  const written = cell && (editing?.set ? typed : drafts[cell.row]?.[cell.field]);
+  const value = cell && editing ? (written ?? editing[cell.field]) : '';
 
   // Lo que se corrige en una serie ya hecha se guarda al salir del casillero.
   const pending = useRef<(() => void) | null>(null);
@@ -133,6 +135,8 @@ export function SetTable({
         onCell(null);
         return;
       }
+      // Se borró el número y todavía no se escribió otro: se queda ahí, sin saltar a otro casillero.
+      if (cell?.row === index && value === '') return;
       const w = repsOnly ? 0 : parseNumber(row.weight);
       const r = parseNumber(row.reps);
       if (w === null) return open(index, 'weight');
@@ -154,6 +158,8 @@ export function SetTable({
     else void setWeightUnit(exercise.id, u);
   }
 
+  // Sin peso no se puede tildar: el botón dice a dónde lleva.
+  const needsWeight = !!editing && !editing.set && !repsOnly && parseNumber(editing.weight) === null;
   const cellUnit = editing?.set ? unitOf(editing.set) : unit;
   const plate = editing?.set ?? exercise;
   const typedNumber = parseNumber(value);
@@ -233,9 +239,12 @@ export function SetTable({
       {cell && editing && (
         <Keypad
           key={cellKey}
+          session={cell}
           title={`Serie ${cell.row + 1}, ${cell.field === 'reps' ? 'repeticiones' : weightName}`}
           hint={
-            kg !== null
+            value === ''
+              ? 'escribí un número'
+              : kg !== null
               ? `son ${formatKg(kg)} kg`
               : cell.field === 'weight' && plate.plateWeight && cellUnit === 'ladrillos'
                 ? `de ${formatLoad(plate.plateWeight, plate.plateUnit ?? 'kg')}`
@@ -247,10 +256,11 @@ export function SetTable({
           decimal={cell.field === 'weight'}
           unit={cell.field === 'weight' && cellUnit !== 'ladrillos' ? cellUnit : undefined}
           onUnitChange={changeUnit}
-          action={cell.field === 'weight' ? 'Reps' : editing.set ? 'Listo' : 'Tildar'}
+          action={cell.field === 'weight' ? 'Reps' : editing.set ? 'Listo' : needsWeight ? 'Peso' : 'Tildar'}
           onAction={() => {
             if (cell.field === 'weight') open(cell.row, 'reps');
             else if (editing.set) onCell(null);
+            else if (needsWeight) open(cell.row, 'weight');
             else void toggle(cell.row);
           }}
           onClose={() => onCell(null)}

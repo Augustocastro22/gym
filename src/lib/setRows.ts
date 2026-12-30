@@ -87,13 +87,13 @@ export function buildRows(o: {
     const set = placed[i];
     const previous = o.last[i];
     if (set) return { set, previous, weight: formatWeight(set.weight), reps: String(set.reps) };
-    const draft = o.drafts[i] ?? {};
+    const draft = o.drafts[i] ?? {}; // uno que se borró y quedó vacío vuelve a lo sugerido
     const before = i === next ? placed[i - 1] : undefined;
     return {
       previous,
-      typed: { weight: draft.weight !== undefined, reps: draft.reps !== undefined },
-      weight: draft.weight ?? suggestWeight(previous ?? o.last[o.last.length - 1] ?? before, o.unit),
-      reps: draft.reps ?? String(perSet[i] ?? previous?.reps ?? usual ?? before?.reps ?? 10),
+      typed: { weight: !!draft.weight, reps: !!draft.reps },
+      weight: draft.weight || suggestWeight(previous ?? o.last[o.last.length - 1] ?? before, o.unit),
+      reps: draft.reps || String(perSet[i] ?? previous?.reps ?? usual ?? before?.reps ?? 10),
     };
   });
 }

@@ -42,6 +42,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Cada serie es independiente (decidido el 30/12/2026; antes el peso nuevo pasaba a todas las que faltaban, y molestaba). Lo que se escribe o se tilda en un renglón queda en ese renglón, aunque se carguen varias a la vez o se tilden salteadas.
   - Cada una sugiere lo de esa misma serie la última vez. En un ejercicio nuevo, solo la serie que sigue toma los números de la anterior ya hecha.
   - Lo escrito sin tildar se ve en blanco (lo sugerido, en gris) y no se pierde al cambiar de pantalla o cerrar la app. Igual no cuenta hasta que se tilda.
+  - Un casillero que se borra y queda vacío pide un número y no salta a otro. Si se cierra vacío, vuelve a lo sugerido (30/12/2026).
   - La serie que toca tiene debajo un − y un + para el peso y otro para las repeticiones (30/12/2026). Pasan solos a la siguiente al tildar, y se esconden mientras está abierto el teclado.
   - Se pueden hacer menos series que las previstas: solo cuentan las tildadas. Un ejercicio que se dejó con menos series no se vuelve a marcar como el que toca; uno salteado entero, sí.
   - Están todos los ejercicios a la vista: se puede tildar en cualquiera. Lo naranja marca la serie que toca.

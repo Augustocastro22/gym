@@ -41,6 +41,12 @@ describe('tabla de series', () => {
     expect(values(buildRows({ sets: [set(1, 40, 8)], last: [], count: 3, unit: 'kg', drafts: {} }))).toEqual(['40×8', '40×8', '×10']);
   });
 
+  it('un casillero que quedó vacío vuelve a lo sugerido', () => {
+    const drafts = { 0: { weight: '', reps: '' } };
+    expect(values(buildRows({ sets: [], last, count: 1, unit: 'kg', drafts }))).toEqual(['20×10']);
+    expect(values(buildRows({ sets: [], last: [], count: 1, unit: 'kg', drafts }))).toEqual(['×10']);
+  });
+
   it('no pierde series si dos dicen el mismo renglón', () => {
     const twice = [set(1, 20, 10), { ...set(1, 25, 9), id: 'otro' }, set(2, 30, 8)];
     expect(placeSets(twice).map((s) => s?.weight)).toEqual([20, 25, 30]);

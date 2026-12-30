@@ -10,6 +10,7 @@ const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
  * La primera tecla reemplaza el número que había. Usar con `key` para que arranque de nuevo en cada casillero.
  */
 export function Keypad({
+  session,
   title,
   hint,
   value,
@@ -22,6 +23,7 @@ export function Keypad({
   onAction,
   onClose,
 }: {
+  session: unknown; // cambia cada vez que se toca un casillero, aunque sea el mismo
   title: string;
   hint?: string;
   value: string;
@@ -35,6 +37,9 @@ export function Keypad({
   onClose: () => void;
 }) {
   const fresh = useRef(true);
+  useEffect(() => {
+    fresh.current = true;
+  }, [session]);
 
   function press(key: string) {
     const current = fresh.current ? '' : value;
