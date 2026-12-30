@@ -20,7 +20,8 @@ Activado el 30/12/2026. El botón de la app aparece solo mientras Google esté a
 - **Google Cloud:** proyecto "Gym app" (`gym-app-519313`), en la cuenta personal del dueño: https://console.cloud.google.com/auth/overview?project=gym-app-519313
 - **Cliente:** "Supabase gym", tipo aplicación web, con esta dirección de retorno: `https://yimwlrqmimmlpfpuwxwy.supabase.co/auth/v1/callback`
 - **Supabase:** Authentication → Sign In / Providers → **Google**, con el *Client ID* y el *Client Secret*. El secreto va solo ahí, nunca en el código.
-- **Quién puede entrar:** está en modo de prueba, así que solo entran los emails cargados en Google Cloud, en **Público → Usuarios de prueba** (hasta 100). Para sumar a alguien, agregar su email ahí.
+- **Quién puede entrar:** cualquiera con cuenta de Google (en producción desde el 30/12/2026). Para limitarlo a una lista: Google Cloud → **Público → Volver al modo de prueba**.
+- **Página de privacidad:** Google exige una, y es `public/privacidad.html`. Si cambia qué datos se guardan, actualizarla. No agregar logo ni pedir más permisos en Google Cloud sin necesidad: ahí sí hay que pasar una verificación.
 
 ## Si la app dice que no puede sincronizar
 

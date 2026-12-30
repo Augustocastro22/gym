@@ -51,7 +51,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 
 - Nube (decidido el 18/12/2026):
   - Se usa Supabase, en un proyecto nuevo solo para esta app (plan gratis).
-  - Se entra con email y contraseña, y también con Google (activado el 30/12/2026, en modo de prueba: solo entran los emails habilitados). El código por email se descartó: el plan gratis no deja cambiar el mail, que solo trae un link. Se entra una vez por celular y la sesión queda abierta.
+  - Se entra con email y contraseña, y también con Google (activado el 30/12/2026; puede entrar cualquiera que tenga una cuenta de Google). El código por email se descartó: el plan gratis no deja cambiar el mail, que solo trae un link. Se entra una vez por celular y la sesión queda abierta.
   - Proyecto "gym" en São Paulo, conectado a la app el 30/12/2026. Detalle en `supabase/CONFIGURAR.md`.
   - Los datos se siguen guardando primero en el celular: la app funciona igual sin conexión o sin entrar a la cuenta. La nube se sincroniza sola al abrir la app, al volver la conexión y después de cada cambio.
   - Si el mismo registro cambió en dos lados, queda el cambio más reciente.
