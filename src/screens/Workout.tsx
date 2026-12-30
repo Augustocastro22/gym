@@ -1,33 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { EquipmentIcon } from '../components/EquipmentIcon';
 import { EquipmentSheet } from '../components/EquipmentSheet';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { GroupChips } from '../components/GroupChips';
 import { RestPicker, useRestSeconds } from '../components/RestPicker';
 import { RestTimer } from '../components/RestTimer';
+import { SetTable, type Cell } from '../components/SetTable';
 import { Sheet } from '../components/Sheet';
-import { Stepper, parseNumber } from '../components/Stepper';
-import {
-  addSet,
-  deleteSet,
-  getRoutine,
-  getWorkout,
-  lastSessionSets,
-  listExercises,
-  setWeightUnit,
-  setsForWorkout,
-  updateSet,
-  updateWorkout,
-} from '../data/db';
-import { KG_PER_LB, equipmentOf, kgOf, toKg, unitFor, unitOf, type Unit, type WeightUnit } from '../data/equipment';
-import { groupsLabel, type Exercise, type RoutineItem, type Workout, type WorkoutSet } from '../data/types';
-import { unlockAudio } from '../lib/alerts';
-import { formatShort, isLive } from '../lib/dates';
-import { firstReps } from '../lib/routineText';
-import { formatKg, formatLoad, formatWeight, kgEquivalent, summarizeSets } from '../lib/stats';
+import { getRoutine, getWorkout, listExercises, setsForWorkout, updateWorkout } from '../data/db';
+import { groupsLabel, type Exercise, type RoutineItem, type Workout } from '../data/types';
+import { formatRest, formatShort, isLive } from '../lib/dates';
+import { groupBlocks, nextInSuperset } from '../lib/setRows';
 import { useWakeLock } from '../lib/useWakeLock';
 import { back, go } from '../router';
+
+type Panel = { kind: 'add' | 'groups' | 'rest' } | { kind: 'menu' | 'equipment' | 'superset'; exercise: Exercise };
+
+const scrollToExercise = (id: string) =>
+  // Después de que se vaya el teclado y se pinte la serie.
+  window.setTimeout(() => document.getElementById(`ej-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
 
 export function WorkoutScreen({ id }: { id: string }) {
   const workout = useLiveQuery(() => getWorkout(id).then((w) => w ?? null), [id]);
@@ -38,13 +29,18 @@ export function WorkoutScreen({ id }: { id: string }) {
     [workout?.routineId],
   );
   const restSeconds = useRestSeconds();
-  const [pending, setPending] = useState<string[]>([]); // agregados que todavía no tienen series
-  const [active, setActive] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [editingGroups, setEditingGroups] = useState(false);
+  const [added, setAdded] = useState<string[]>([]); // agregados que todavía no tienen series
+  const [cell, setCell] = useState<Cell | null>(null);
+  const [focus, setFocus] = useState<string | null>(null); // ejercicio que toca, si no es el primero sin terminar
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const live = !!workout && isLive(workout, sets?.[sets.length - 1]?.createdAt, new Date());
   useWakeLock(live);
+
+  // El casillero que se escribe queda a la vista, arriba del teclado.
+  useEffect(() => {
+    if (cell) document.querySelector('.cell.active')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [cell]);
 
   if (workout === null) {
     return (
@@ -64,31 +60,73 @@ export function WorkoutScreen({ id }: { id: string }) {
   const countOf = (exerciseId: string) => sets.filter((s) => s.exerciseId === exerciseId).length;
 
   // Orden: primero los de la rutina, después los que se hicieron, después los recién agregados.
-  const order: string[] = [];
-  for (const exerciseId of targets.keys()) order.push(exerciseId);
-  for (const s of sets) if (!order.includes(s.exerciseId)) order.push(s.exerciseId);
-  for (const p of pending) if (!order.includes(p)) order.push(p);
+  const order = [...new Set([...targets.keys(), ...sets.map((s) => s.exerciseId), ...added])].filter((x) => byId.has(x));
+  const supersets = workout.supersets ?? [];
+  const blocks = groupBlocks(order, supersets);
 
-  // Abierto: el que eligió el usuario; si no, el primero de la rutina sin terminar; si no, el último.
-  const unfinished = [...targets.values()].find((t) => countOf(t.exerciseId) < (t.sets ?? 1));
-  const current = active ?? unfinished?.exerciseId ?? order[order.length - 1] ?? null;
+  const current = focus ?? order.find((x) => countOf(x) < (targets.get(x)?.sets ?? 1)) ?? order[order.length - 1];
 
-  function pick(e: Exercise) {
-    setPending((p) => [...p, e.id]);
-    setActive(e.id);
-    setPicking(false);
-  }
+  const total = [...targets.values()].reduce((n, t) => n + (t.sets ?? 0), 0);
+  const done = [...targets.values()].reduce((n, t) => n + Math.min(countOf(t.exerciseId), t.sets ?? 0), 0);
 
-  function onSetSaved(exerciseId: string, count: number) {
+  function onSaved(exerciseId: string, count: number, planned: number) {
+    const block = blocks.find((b) => b.includes(exerciseId)) ?? [exerciseId];
+    const counts = (x: string) => (x === exerciseId ? count : countOf(x));
+    const missing = (x: string) => counts(x) < (targets.get(x)?.sets ?? (x === exerciseId ? planned : 1));
+    // Intercalado: al otro ejercicio sin descanso; se descansa cuando los dos van parejos.
+    const other = nextInSuperset(block, exerciseId, counts, (x) => targets.get(x)?.sets ?? planned);
+    if (other) {
+      setRestEnd(null);
+      setFocus(other);
+      scrollToExercise(other);
+      return;
+    }
     if (live && restSeconds > 0) setRestEnd(Date.now() + restSeconds * 1000);
-    // Al llegar a las series de la rutina, se abre solo el ejercicio que sigue.
-    const target = targets.get(exerciseId);
-    if (target?.sets && count >= target.sets) setActive(null);
+    // Sigue el mismo (o el primero de los intercalados que no terminó); si no queda, el próximo sin terminar.
+    const after = blocks.slice(blocks.indexOf(block) + 1).flat();
+    const next = block.find(missing) ?? after.find(missing) ?? order.find(missing);
+    setFocus(next ?? exerciseId);
+    if (next && next !== exerciseId) scrollToExercise(next);
   }
+
+  async function link(a: string, b: string) {
+    const others = supersets.map((g) => g.filter((x) => x !== b)).filter((g) => g.length > 1);
+    const group = others.find((g) => g.includes(a));
+    await updateWorkout(workout!.id, {
+      supersets: group ? others.map((g) => (g === group ? [...g, b] : g)) : [...others, [a, b]],
+    });
+    setPanel(null);
+  }
+  async function unlink(a: string) {
+    await updateWorkout(workout!.id, { supersets: supersets.map((g) => g.filter((x) => x !== a)).filter((g) => g.length > 1) });
+    setPanel(null);
+  }
+
+  const table = (exerciseId: string) => (
+    <SetTable
+      key={exerciseId}
+      workout={workout}
+      exercise={byId.get(exerciseId)!}
+      target={targets.get(exerciseId)}
+      sets={sets.filter((s) => s.exerciseId === exerciseId).sort((a, b) => a.order - b.order)}
+      current={current === exerciseId}
+      cell={cell?.exerciseId === exerciseId ? cell : null}
+      onCell={(c) => {
+        setCell(c);
+        if (c) setFocus(c.exerciseId);
+      }}
+      onSaved={(count, planned) => onSaved(exerciseId, count, planned)}
+      onMenu={() => {
+        setCell(null);
+        setPanel({ kind: 'menu', exercise: byId.get(exerciseId)! });
+      }}
+    />
+  );
+  const linked = (exerciseId: string) => blocks.some((b) => b.length > 1 && b.includes(exerciseId));
 
   return (
-    <div className={`screen workout ${restEnd ? 'with-timer' : ''}`}>
-      <header className="top">
+    <div className={`screen workout ${cell ? 'with-keypad' : restEnd ? 'with-timer' : ''}`}>
+      <header className="workout-top">
         <button className="icon-button" onClick={() => back('/')} aria-label="Volver">
           ←
         </button>
@@ -96,287 +134,130 @@ export function WorkoutScreen({ id }: { id: string }) {
           <h1>{routine?.name ?? groupsLabel(workout.groups)}</h1>
           <span className="muted small">
             {formatShort(workout.date)}
-            {routine && ` · ${groupsLabel(workout.groups)}`}
+            {total > 0 && ` · ${done} de ${total} series`}
           </span>
         </div>
-        <button className="link" onClick={() => setEditingGroups(true)}>
-          Cambiar
+        <button className="finish" onClick={() => go('/')}>
+          Terminar
         </button>
+        {total > 0 && (
+          <div className="workout-progress">
+            <div style={{ width: `${(done / total) * 100}%` }} />
+          </div>
+        )}
       </header>
 
       {order.length === 0 && <p className="muted empty">Agregá el primer ejercicio para empezar.</p>}
 
-      {order.map((exerciseId) => {
-        const exercise = byId.get(exerciseId);
-        if (!exercise) return null;
-        return (
-          <ExerciseBlock
-            key={exerciseId}
-            workout={workout}
-            exercise={exercise}
-            target={targets.get(exerciseId)}
-            sets={sets.filter((s) => s.exerciseId === exerciseId).sort((a, b) => a.order - b.order)}
-            expanded={current === exerciseId}
-            onToggle={() => setActive(current === exerciseId ? '' : exerciseId)}
-            onSaved={(count) => onSetSaved(exerciseId, count)}
-          />
-        );
-      })}
+      {blocks.map((block) =>
+        block.length > 1 ? (
+          <div key={block.join()} className="superset">
+            <span className="superset-label">Intercalados</span>
+            {block.map(table)}
+          </div>
+        ) : (
+          table(block[0])
+        ),
+      )}
 
-      <button className="secondary big" onClick={() => setPicking(true)}>
+      <button className="add-exercise" onClick={() => setPanel({ kind: 'add' })}>
         + Agregar ejercicio
       </button>
 
-      {live && <RestPicker />}
+      <div className="workout-options">
+        {live && (
+          <button onClick={() => setPanel({ kind: 'rest' })}>
+            <span>Descanso</span>
+            <span className="muted">{restSeconds ? formatRest(restSeconds) : 'Sin descanso'}</span>
+          </button>
+        )}
+        <button onClick={() => setPanel({ kind: 'groups' })}>
+          <span>Músculos</span>
+          <span className="muted">{groupsLabel(workout.groups)}</span>
+        </button>
+      </div>
 
       <NoteField workout={workout} />
 
-      <button className="primary big" onClick={() => go('/')}>
-        Terminar
-      </button>
+      {restEnd && !cell && <RestTimer end={restEnd} onChange={setRestEnd} />}
 
-      {restEnd && <RestTimer end={restEnd} onChange={setRestEnd} />}
-
-      {picking && (
-        <ExercisePicker groups={workout.groups} exclude={order} onPick={pick} onClose={() => setPicking(false)} />
+      {panel?.kind === 'add' && (
+        <ExercisePicker
+          groups={workout.groups}
+          exclude={order}
+          onPick={(e) => {
+            setAdded((p) => [...p, e.id]);
+            setFocus(e.id);
+            setPanel(null);
+            scrollToExercise(e.id);
+          }}
+          onClose={() => setPanel(null)}
+        />
       )}
 
-      {editingGroups && (
-        <Sheet title={live ? '¿Qué entrenás hoy?' : '¿Qué entrenaste?'} onClose={() => setEditingGroups(false)}>
-          <GroupChips value={workout.groups} onChange={(groups) => updateWorkout(workout.id, { groups })} />
-          <button className="primary big" onClick={() => setEditingGroups(false)}>
+      {panel?.kind === 'rest' && (
+        <Sheet title="Descanso" onClose={() => setPanel(null)}>
+          <RestPicker />
+          <button className="primary big" onClick={() => setPanel(null)}>
             Listo
           </button>
         </Sheet>
       )}
-    </div>
-  );
-}
 
-/** El peso de la serie anterior, en la unidad en que se anota ahora. Vacío si no se puede pasar. */
-function suggestWeight(prev: WorkoutSet | undefined, unit: Unit): string {
-  if (!prev) return '';
-  const from = unitOf(prev);
-  if (from === unit) return formatWeight(prev.weight);
-  if (from === 'ladrillos' || unit === 'ladrillos') return '';
-  return String(Math.round(unit === 'lb' ? prev.weight / KG_PER_LB : toKg(prev.weight, from)));
-}
+      {panel?.kind === 'groups' && (
+        <Sheet title={live ? '¿Qué entrenás hoy?' : '¿Qué entrenaste?'} onClose={() => setPanel(null)}>
+          <GroupChips value={workout.groups} onChange={(groups) => updateWorkout(workout.id, { groups })} />
+          <button className="primary big" onClick={() => setPanel(null)}>
+            Listo
+          </button>
+        </Sheet>
+      )}
 
-/** Repeticiones objetivo de cada serie, si la rutina las da una por una ("12-10-8-6"). */
-function repsPerSet(target: RoutineItem | undefined): number[] {
-  if (!target?.reps || /\ba\b/.test(target.reps)) return [];
-  const nums = target.reps.split(/[-/,]/).map((n) => parseInt(n, 10));
-  return nums.length > 1 && nums.every(Number.isFinite) ? nums : [];
-}
-
-function targetText(t: RoutineItem): string {
-  if (t.sets && t.reps) return `${t.sets} × ${t.reps}`;
-  if (t.sets) return `${t.sets} series`;
-  return `${t.reps} repeticiones`;
-}
-
-function ExerciseBlock({
-  workout,
-  exercise,
-  target,
-  sets,
-  expanded,
-  onToggle,
-  onSaved,
-}: {
-  workout: Workout;
-  exercise: Exercise;
-  target?: RoutineItem;
-  sets: WorkoutSet[];
-  expanded: boolean;
-  onToggle: () => void;
-  onSaved: (count: number) => void;
-}) {
-  const last = useLiveQuery(() => lastSessionSets(exercise.id, workout.date), [exercise.id, workout.date]);
-  const [weight, setWeight] = useState('');
-  const [reps, setReps] = useState('10');
-  const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<WorkoutSet | null>(null);
-  const [editingUnit, setEditingUnit] = useState<Unit>('kg');
-  const [changing, setChanging] = useState(false);
-  const touched = useRef(false);
-  const equipment = equipmentOf(exercise);
-  const exerciseUnit = unitFor(exercise);
-  const unit = editing ? editingUnit : exerciseUnit;
-
-  // Valores sugeridos para la próxima serie:
-  // peso de la serie anterior de hoy (o de la última vez); repeticiones de la rutina si las da
-  // serie por serie, si no las de la serie anterior, si no las de la rutina.
-  const prev = sets[sets.length - 1] ?? last?.[0];
-  const perSet = repsPerSet(target);
-  const suggested = {
-    weight: suggestWeight(prev, exerciseUnit),
-    reps: String(perSet[sets.length] ?? prev?.reps ?? (target ? firstReps(target.reps) : null) ?? 10),
-  };
-  const applySuggested = () => {
-    setWeight(suggested.weight);
-    setReps(suggested.reps);
-  };
-  useEffect(() => {
-    if (!touched.current && !editing) applySuggested();
-  }, [prev?.id, prev?.unit, exerciseUnit, sets.length, target?.reps]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const w = parseNumber(weight);
-  const r = parseNumber(reps);
-  const plate = editing ?? exercise;
-  const kg = w !== null && unit !== 'kg' ? kgOf({ weight: w, unit, plateWeight: plate.plateWeight, plateUnit: plate.plateUnit }) : null;
-  const valid = w !== null && w >= 0 && r !== null && r >= 1 && Number.isInteger(r);
-
-  async function save() {
-    if (w === null || r === null || !valid || saving) return;
-    setSaving(true);
-    try {
-      if (editing) {
-        await updateSet(editing.id, w, r, unit);
-        setEditing(null);
-        touched.current = false;
-        applySuggested();
-      } else {
-        unlockAudio();
-        await addSet(workout, exercise.id, w, r);
-        touched.current = false;
-        navigator.vibrate?.(30);
-        onSaved(sets.length + 1);
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function startEdit(s: WorkoutSet) {
-    setEditing(s);
-    setEditingUnit(unitOf(s));
-    setWeight(formatWeight(s.weight));
-    setReps(String(s.reps));
-  }
-
-  function cancelEdit() {
-    setEditing(null);
-    touched.current = false;
-    applySuggested();
-  }
-
-  async function remove(s: WorkoutSet) {
-    if (!confirm(`¿Borrar la serie ${s.order} (${formatLoad(s.weight, unitOf(s))} × ${s.reps})?`)) return;
-    if (editing?.id === s.id) cancelEdit();
-    await deleteSet(s.id);
-  }
-
-  // Al editar una serie, la unidad cambia solo en esa. Si no, queda para las próximas del ejercicio.
-  function changeUnit(u: WeightUnit) {
-    if (editing) setEditingUnit(u);
-    else void setWeightUnit(exercise.id, u);
-  }
-
-  const edit = (setter: (v: string) => void) => (v: string) => {
-    touched.current = true;
-    setter(v);
-  };
-
-  const done = target?.sets ? sets.length >= target.sets : false;
-
-  return (
-    <section className={`card exercise ${expanded ? 'expanded' : ''} ${done ? 'done' : ''}`}>
-      <div className="exercise-top">
-        <button
-          className="equipment-button"
-          onClick={() => setChanging(true)}
-          aria-label={`Cambiar con qué se hace ${exercise.name}`}
-        >
-          <EquipmentIcon type={equipment} size={34} />
-        </button>
-        <button className="exercise-head" onClick={onToggle} aria-expanded={expanded}>
-          <span>
-            <strong>{exercise.name}</strong>
-            {!expanded && sets.length > 0 && <span className="muted small block">{summarizeSets(sets)}</span>}
-            {!expanded && sets.length === 0 && target && (
-              <span className="muted small block">Objetivo: {targetText(target)}</span>
+      {panel?.kind === 'menu' && (
+        <Sheet title={panel.exercise.name} onClose={() => setPanel(null)}>
+          <div className="workout-options">
+            {linked(panel.exercise.id) ? (
+              <button onClick={() => unlink(panel.exercise.id)}>Dejar de intercalar</button>
+            ) : (
+              order.length > 1 && (
+                <button onClick={() => setPanel({ kind: 'superset', exercise: panel.exercise })}>Intercalar con otro ejercicio</button>
+              )
             )}
-          </span>
-          <span className="badge">
-            {target?.sets ? `${sets.length}/${target.sets}` : sets.length} {(target?.sets ?? sets.length) === 1 ? 'serie' : 'series'}
-            {done && ' ✓'}
-          </span>
-        </button>
-      </div>
-      {changing && <EquipmentSheet exercise={exercise} onClose={() => setChanging(false)} />}
-
-      {expanded && (
-        <>
-          {target && (
-            <p className="target small">
-              Objetivo: <strong>{targetText(target)}</strong>
-            </p>
-          )}
-          {last && last.length > 0 && (
-            <p className="last-time small">
-              La última vez ({formatShort(last[0].date)}): <strong>{summarizeSets(last)}</strong>
-              {kgEquivalent(last) && ` (${kgEquivalent(last)})`}
-              {last.some((s) => (unitOf(s) === 'ladrillos') !== (exerciseUnit === 'ladrillos')) && (
-                <button className="link small block" onClick={() => setChanging(true)}>
-                  ¿Eran {exerciseUnit}? Corregir
-                </button>
-              )}
-            </p>
-          )}
-
-          {sets.length > 0 && (
-            <ol className="sets">
-              {sets.map((s) => (
-                <li key={s.id} className={editing?.id === s.id ? 'editing' : ''}>
-                  <span className="set-num">{s.order}</span>
-                  <button className="set-value" onClick={() => startEdit(s)} aria-label={`Editar serie ${s.order}`}>
-                    {formatLoad(s.weight, unitOf(s))} × {s.reps}
-                    <span className="muted small">
-                      {kgEquivalent([s]) && ` (${kgEquivalent([s])})`} · editar
-                    </span>
-                  </button>
-                  <button className="icon-button small" onClick={() => remove(s)} aria-label={`Borrar serie ${s.order}`}>
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-
-          <div className="editor">
-            <Stepper
-              label={
-                unit === 'ladrillos' ? 'Cantidad de ladrillos' : equipment === 'mancuernas' ? 'Peso de una mancuerna' : 'Peso'
-              }
-              value={weight}
-              onChange={edit(setWeight)}
-              step={unit === 'ladrillos' ? 1 : unit === 'lb' ? 5 : 2.5}
-              unit={unit === 'ladrillos' ? undefined : unit}
-              onUnitChange={unit === 'ladrillos' ? undefined : changeUnit}
-              decimal
-            />
-            {unit === 'lb' && kg !== null && <span className="muted small equivalent">Son {formatKg(kg)} kg</span>}
-            {unit === 'ladrillos' && (
-              <button className="link small equivalent" onClick={() => setChanging(true)}>
-                {plate.plateWeight
-                  ? `Ladrillos de ${formatLoad(plate.plateWeight, plate.plateUnit ?? 'kg')}${kg !== null ? `: son ${formatKg(kg)} kg` : ''}`
-                  : '+ Poner cuánto pesa cada ladrillo'}
+            <button onClick={() => setPanel({ kind: 'equipment', exercise: panel.exercise })}>Con qué se hace</button>
+            <button onClick={() => go(`/ejercicio/${panel.exercise.id}`)}>Ver historial y avance</button>
+            {!targets.has(panel.exercise.id) && countOf(panel.exercise.id) === 0 && (
+              <button
+                className="danger"
+                onClick={() => {
+                  setAdded((p) => p.filter((x) => x !== panel.exercise.id));
+                  setPanel(null);
+                }}
+              >
+                Quitar del entrenamiento
               </button>
             )}
-            <Stepper label="Repeticiones" value={reps} onChange={edit(setReps)} step={1} />
           </div>
-          <button className="primary big" onClick={save} disabled={!valid || saving}>
-            {editing ? `Guardar cambios de la serie ${editing.order}` : `Guardar serie ${sets.length + 1}`}
-          </button>
-          {editing && (
-            <button className="link" onClick={cancelEdit}>
-              Cancelar la edición
-            </button>
-          )}
-        </>
+        </Sheet>
       )}
-    </section>
+
+      {panel?.kind === 'superset' && (
+        <Sheet title="¿Con cuál lo intercalás?" onClose={() => setPanel(null)}>
+          <div className="workout-options">
+            {order
+              .filter((x) => x !== panel.exercise.id)
+              .map((x) => (
+                <button key={x} onClick={() => link(panel.exercise.id, x)}>
+                  {byId.get(x)!.name}
+                </button>
+              ))}
+          </div>
+        </Sheet>
+      )}
+
+      {panel?.kind === 'equipment' && (
+        <EquipmentSheet exercise={byId.get(panel.exercise.id) ?? panel.exercise} onClose={() => setPanel(null)} />
+      )}
+    </div>
   );
 }
 

@@ -198,7 +198,7 @@ export async function startWorkout(date: string, groups: MuscleGroup[], routineI
   return workout;
 }
 
-export async function updateWorkout(id: string, changes: Partial<Pick<Workout, 'groups' | 'note'>>): Promise<void> {
+export async function updateWorkout(id: string, changes: Partial<Pick<Workout, 'groups' | 'note' | 'supersets'>>): Promise<void> {
   const clean = changes.groups ? { ...changes, groups: sortGroups(changes.groups) } : changes;
   await db.workouts.update(id, { ...clean, updatedAt: now() });
 }

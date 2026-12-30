@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { addSet, deleteSet, lastSessionSets, setWeightUnit, updateSet } from '../data/db';
+import { equipmentOf, kgOf, unitFor, unitOf, type WeightUnit } from '../data/equipment';
+import type { Exercise, RoutineItem, Workout, WorkoutSet } from '../data/types';
+import { unlockAudio } from '../lib/alerts';
+import { buildRows, plannedSets, previousText, targetText, type Draft } from '../lib/setRows';
+import { formatKg, formatLoad } from '../lib/stats';
+import { EquipmentIcon } from './EquipmentIcon';
+import { Keypad } from './Keypad';
+import { parseNumber } from './Stepper';
+
+export interface Cell {
+  exerciseId: string;
+  row: number;
+  field: 'weight' | 'reps';
+}
+
+/** Un ejercicio del entrenamiento: un renglón por serie, que se carga tildándolo. */
+export function SetTable({
+  workout,
+  exercise,
+  target,
+  sets,
+  current,
+  cell,
+  onCell,
+  onSaved,
+  onMenu,
+}: {
+  workout: Workout;
+  exercise: Exercise;
+  target?: RoutineItem;
+  sets: WorkoutSet[];
+  current: boolean; // el que toca ahora: es el único que resalta la serie que sigue
+  cell: Cell | null; // el casillero que se está escribiendo, si es de este ejercicio
+  onCell: (cell: Cell | null) => void;
+  onSaved: (count: number, planned: number) => void;
+  onMenu: () => void;
+}) {
+  const lastSets = useLiveQuery(() => lastSessionSets(exercise.id, workout.date), [exercise.id, workout.date]);
+  const last = lastSets ?? [];
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [extra, setExtra] = useState(0);
+  const [typed, setTyped] = useState<string | null>(null); // lo que se escribe en una serie ya hecha
+  const busy = useRef(false);
+
+  const equipment = equipmentOf(exercise);
+  const unit = unitFor(exercise);
+  const planned = plannedSets(target, last);
+  const rows = buildRows({ sets, last, target, count: planned + extra, unit, drafts });
+  const finished = sets.length >= planned;
+
+  const editing = cell ? rows[cell.row] : undefined;
+  const value = cell && editing ? ((editing.set ? typed : null) ?? editing[cell.field]) : '';
+
+  // Lo que se corrige en una serie ya hecha se guarda al salir del casillero.
+  const pending = useRef<(() => void) | null>(null);
+  const cellKey = cell ? `${cell.row}-${cell.field}` : '';
+  useEffect(() => {
+    if (!cellKey) return;
+    return () => {
+      pending.current?.();
+      pending.current = null;
+      setTyped(null);
+    };
+  }, [cellKey]);
+  // En un efecto y no al dibujar: al salir, lo de arriba todavía tiene que ver lo último que se escribió.
+  useEffect(() => {
+    const s = editing?.set;
+    const n = typed === null ? null : parseNumber(typed);
+    pending.current =
+      !cell || !s || n === null
+        ? null
+        : () => {
+            if (cell.field === 'weight') void updateSet(s.id, n, s.reps);
+            else if (n >= 1) void updateSet(s.id, s.weight, Math.round(n));
+          };
+  });
+
+  const open = (row: number, field: Cell['field']) => onCell({ exerciseId: exercise.id, row, field });
+
+  function type(v: string) {
+    if (!cell) return;
+    if (editing?.set) setTyped(v);
+    else setDrafts((d) => ({ ...d, [cell.row]: { ...d[cell.row], [cell.field]: v } }));
+  }
+
+  async function toggle(index: number) {
+    const row = rows[index];
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      if (row.set) {
+        // Destildar: la serie se borra y sus números quedan a mano para volver a tildarla.
+        const sameUnit = unitOf(row.set) === unit;
+        await deleteSet(row.set.id);
+        setDrafts((d) => ({ ...d, [sets.length - 1]: { reps: row.reps, ...(sameUnit ? { weight: row.weight } : {}) } }));
+        onCell(null);
+        return;
+      }
+      const w = parseNumber(row.weight);
+      const r = parseNumber(row.reps);
+      if (w === null) return open(index, 'weight');
+      if (r === null || r < 1) return open(index, 'reps');
+      unlockAudio();
+      await addSet(workout, exercise.id, w, Math.round(r));
+      navigator.vibrate?.(30);
+      setDrafts((d) => {
+        const { [index]: _saved, ...rest } = d;
+        const { [sets.length]: moved, ...others } = rest;
+        return index !== sets.length && moved ? { ...others, [index]: moved } : rest;
+      });
+      onCell(null);
+      onSaved(sets.length + 1, planned);
+    } finally {
+      busy.current = false;
+    }
+  }
+
+  // Mientras se corrige una serie hecha, la unidad cambia solo en esa. Si no, queda para el ejercicio.
+  function changeUnit(u: WeightUnit) {
+    if (editing?.set) void updateSet(editing.set.id, parseNumber(value) ?? editing.set.weight, editing.set.reps, u);
+    else void setWeightUnit(exercise.id, u);
+  }
+
+  const cellUnit = editing?.set ? unitOf(editing.set) : unit;
+  const plate = editing?.set ?? exercise;
+  const typedNumber = parseNumber(value);
+  const kg =
+    cell?.field === 'weight' && typedNumber !== null && cellUnit !== 'kg'
+      ? kgOf({ weight: typedNumber, unit: cellUnit, plateWeight: plate.plateWeight, plateUnit: plate.plateUnit })
+      : null;
+  const weightName = cellUnit === 'ladrillos' ? 'ladrillos' : equipment === 'mancuernas' ? 'peso de una' : 'peso';
+  const subtitle = target ? targetText(target) : '';
+
+  return (
+    <section className="set-table" id={`ej-${exercise.id}`} aria-label={exercise.name}>
+      <header className="set-table-head">
+        <span className="set-table-icon">
+          <EquipmentIcon type={equipment} size={30} />
+        </span>
+        <div className="set-table-name">
+          <h2>{exercise.name}</h2>
+          {subtitle && <span className="muted small">{subtitle}</span>}
+        </div>
+        <button className="more" onClick={onMenu} aria-label={`Opciones de ${exercise.name}`}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.8" />
+            <circle cx="12" cy="12" r="1.8" />
+            <circle cx="19" cy="12" r="1.8" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="set-row set-labels" aria-hidden="true">
+        <span>Serie</span>
+        <span>Anterior</span>
+        <span>{unit === 'ladrillos' ? 'Ladrillos' : unit}</span>
+        <span>Reps</span>
+        <span />
+      </div>
+
+      {rows.map((row, i) => {
+        const next = current && !row.set && i === sets.length;
+        const active = (field: Cell['field']) => (cell?.row === i && cell.field === field ? 'active' : '');
+        const shown = (field: Cell['field']) => (active(field) ? value : row[field]) || '–';
+        return (
+          <div key={i} className={`set-row ${row.set ? 'done' : ''} ${next ? 'next' : ''}`}>
+            <span className="num">{i + 1}</span>
+            <span className="prev">{row.previous ? previousText(row.previous, unit) : '–'}</span>
+            <button className={`cell ${active('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
+              {shown('weight')}
+              {row.set && unitOf(row.set) !== unit && <small> {unitOf(row.set) === 'ladrillos' ? 'ladr.' : unitOf(row.set)}</small>}
+            </button>
+            <button className={`cell ${active('reps')}`} onClick={() => open(i, 'reps')} aria-label={`Repeticiones de la serie ${i + 1}: ${shown('reps')}`}>
+              {shown('reps')}
+            </button>
+            <button className="tick" onClick={() => toggle(i)} aria-pressed={!!row.set} aria-label={row.set ? `Destildar la serie ${i + 1}` : `Tildar la serie ${i + 1}`}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </button>
+          </div>
+        );
+      })}
+
+      <button className="add-set" onClick={() => setExtra(rows.length + 1 - planned)}>
+        + Serie
+      </button>
+
+      {cell && editing && (
+        <Keypad
+          key={cellKey}
+          title={`Serie ${cell.row + 1}, ${cell.field === 'reps' ? 'repeticiones' : weightName}`}
+          hint={
+            kg !== null
+              ? `son ${formatKg(kg)} kg`
+              : cell.field === 'weight' && plate.plateWeight && cellUnit === 'ladrillos'
+                ? `de ${formatLoad(plate.plateWeight, plate.plateUnit ?? 'kg')}`
+                : undefined
+          }
+          value={value}
+          onChange={type}
+          step={cell.field === 'reps' || cellUnit === 'ladrillos' ? 1 : cellUnit === 'lb' ? 5 : 2.5}
+          decimal={cell.field === 'weight'}
+          unit={cell.field === 'weight' && cellUnit !== 'ladrillos' ? cellUnit : undefined}
+          onUnitChange={changeUnit}
+          action={cell.field === 'weight' ? 'Reps' : editing.set ? 'Listo' : 'Tildar'}
+          onAction={() => {
+            if (cell.field === 'weight') open(cell.row, 'reps');
+            else if (editing.set) onCell(null);
+            else void toggle(cell.row);
+          }}
+          onClose={() => onCell(null)}
+        />
+      )}
+      {finished && <span className="sr-only">Ejercicio terminado</span>}
+    </section>
+  );
+}

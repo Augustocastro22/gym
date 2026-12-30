@@ -72,6 +72,7 @@ export interface Workout extends Base {
   groups: MuscleGroup[]; // músculos que se entrenan ese día
   note: string;
   routineId?: string; // rutina con la que se empezó, si hubo
+  supersets?: string[][]; // ejercicios que se hacen intercalados, por id
 }
 
 export interface WorkoutSet extends Base {
