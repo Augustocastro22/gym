@@ -20,9 +20,9 @@ npm test        # pruebas
 npm run build   # revisa tipos y compila
 ```
 
-No hace falta ninguna clave: sin configurar la nube, la app funciona completa y guarda todo en el navegador.
+No hace falta ninguna clave: sin entrar a una cuenta, la app funciona completa y guarda todo en el navegador.
 
-Para proponer cambios: crear una rama y abrir un pull request. **Cada cambio que llega a `main` se publica solo** (`.github/workflows/deploy.yml` corre las pruebas y publica en GitHub Pages).
+Para proponer cambios: crear una rama y abrir un pull request. **Cada cambio que llega a `main` se publica solo** (`.github/workflows/deploy.yml` corre las pruebas y publica en GitHub Pages) y también en Vercel (https://gym-zeta-jade.vercel.app). Vercel arma además una vista previa de cada rama.
 
 ## Qué leer
 
@@ -34,6 +34,6 @@ Para proponer cambios: crear una rama y abrir un pull request. **Cada cambio que
 
 La app publicada ya tiene datos reales guardados en un celular. No cambiar la dirección publicada, el nombre de la base (`gym-tracker`) ni su esquema sin una migración de Dexie con su prueba (`src/data/migration.test.ts`).
 
-## Estado de la nube
+## La nube
 
-La sincronización con Supabase está programada y probada contra un servidor simulado, pero **no está conectada**: falta decidir cómo se entra a la cuenta (ver "Por decidir" en IDEA.md) y completar `src/data/cloudConfig.ts`. Mientras esté vacío, la app no muestra nada sobre la nube.
+Todo se guarda primero en el celular y, si se entra con una cuenta, se sincroniza con Supabase. En desarrollo la app apunta al mismo proyecto que la publicada: sin entrar a una cuenta, nada sale del navegador.

@@ -49,12 +49,15 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 
 - Nube (decidido el 18/12/2026):
   - Se usa Supabase, en un proyecto nuevo solo para esta app (plan gratis).
-  - Se pensó entrar con un código por email, sin contraseña, porque el celular es iPhone y con la app agregada a la pantalla de inicio el inicio con Google abre Safari aparte y puede no volver bien. Pero el plan gratis de Supabase no deja cambiar el mail (solo manda un link) sin conectar un servicio de mail propio: queda por decidir (ver abajo).
-  - Proyecto creado el 18/12/2026: organización "Gym" (plan gratis), proyecto "gym", región São Paulo, dirección https://yimwlrqmimmlpfpuwxwy.supabase.co. Ya tiene la tabla y los permisos de `supabase/schema.sql`. Falta conectar la app (clave pública) y probarla.
+  - Se entra con email y contraseña, y también con Google cuando se active (decidido el 30/12/2026). El código por email se descartó: el plan gratis no deja cambiar el mail, que solo trae un link. Se entra una vez por celular y la sesión queda abierta.
+  - Proyecto "gym" en São Paulo, conectado a la app el 30/12/2026. Detalle en `supabase/CONFIGURAR.md`.
   - Los datos se siguen guardando primero en el celular: la app funciona igual sin conexión o sin entrar a la cuenta. La nube se sincroniza sola al abrir la app, al volver la conexión y después de cada cambio.
   - Si el mismo registro cambió en dos lados, queda el cambio más reciente.
   - Al entrar por primera vez se sube todo lo que ya está en el celular.
   - El plan gratis de Supabase pausa el proyecto después de una semana sin uso. Los datos no se pierden: se reactiva desde supabase.com y, mientras tanto, la app sigue andando en el celular.
+
+- También se publica en Vercel, en https://gym-zeta-jade.vercel.app (pedido el 30/12/2026). La dirección del celular sigue siendo la de GitHub Pages: los datos guardados no pasan solos de una dirección a otra.
+- El repositorio se comparte con otra persona para que también trabaje en la app (decidido el 30/12/2026).
 
 ## Reglas para poder pasar a la nube sin rehacer todo
 
@@ -85,4 +88,5 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-1. **Cómo entrar a la nube** (pausado el 18/12/2026 para seguir con la app): email y contraseña (el iPhone la guarda en el llavero), código por email conectando un servicio de mail gratis como Resend, o pegar en la app el link que llega por mail.
+1. **Activar Google:** falta crear el cliente en Google Cloud (pasos en `supabase/CONFIGURAR.md`).
+2. **Dirección definitiva:** hoy está publicada en GitHub Pages y en Vercel. Los datos del celular están en la de GitHub Pages.

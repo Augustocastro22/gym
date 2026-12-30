@@ -1,4 +1,4 @@
-// Conexión con Supabase: entrar con un código por email y sincronizar sola.
+// Conexión con Supabase: entrar con email y contraseña (o Google) y sincronizar sola.
 // La app nunca espera a la nube: todo se guarda primero en el celular.
 
 import { useSyncExternalStore } from 'react';
@@ -14,6 +14,8 @@ export interface CloudState {
   email?: string;
   lastSync?: string;
   error?: string;
+  /** Google está activado en Supabase: solo entonces se muestra el botón. */
+  google?: boolean;
 }
 
 // ---------- Estado, para mostrarlo en pantalla ----------
@@ -71,16 +73,26 @@ const remote: Remote = {
   },
 };
 
-function friendlyError(e: unknown): string {
-  const err = e as { message?: string; code?: string; status?: number };
-  const msg = err?.message ?? String(e);
-  if (/expired|invalid/i.test(msg) && /token|otp/i.test(msg)) return 'El código no es correcto o ya venció. Pedí uno nuevo.';
-  if (err?.status === 429 || /rate limit|security purposes/i.test(msg)) return 'Pediste muchos códigos seguidos. Esperá unos minutos y probá de nuevo.';
-  if (/not authorized|not allowed/i.test(msg)) return 'Supabase no deja mandar códigos a este email. Tiene que ser el email de tu cuenta de Supabase.';
-  if (/signups? not allowed|signup.*disabled/i.test(msg)) return 'Este email no tiene cuenta en la app.';
-  if (/fetch|network|load failed/i.test(msg) || !navigator.onLine) return 'No se pudo conectar con la nube. Revisá tu conexión a internet.';
-  if (/function .*push_records|relation .*records|does not exist|schema cache/i.test(msg)) return 'Faltan las tablas en Supabase (supabase/schema.sql).';
+const offlineError = (msg: string) => /fetch|network|load failed/i.test(msg) || !navigator.onLine;
+
+function syncError(e: unknown): string {
+  const msg = (e as { message?: string })?.message ?? String(e);
+  if (offlineError(msg)) return 'No se pudo conectar con la nube. Revisá tu conexión a internet.';
+  if (/push_records|does not exist|schema cache/i.test(msg)) return 'Faltan las tablas en Supabase (supabase/schema.sql).';
   return `No se pudo sincronizar: ${msg}`;
+}
+
+export function authError(e: unknown): string {
+  const { message: msg = String(e), code = '', status } = (e ?? {}) as { message?: string; code?: string; status?: number };
+  if (offlineError(msg)) return 'No se pudo conectar con la nube. Revisá tu conexión a internet.';
+  if (code === 'invalid_credentials' || /invalid login/i.test(msg)) return 'El email o la contraseña no son correctos.';
+  if (code === 'email_not_confirmed') return 'Falta confirmar tu email: tocá el link que te mandamos y volvé a entrar.';
+  if (code === 'user_already_exists') return 'Ya hay una cuenta con ese email. Entrá con tu contraseña.';
+  if (code === 'weak_password') return 'Esa contraseña es muy débil. Probá con una más larga.';
+  if (code === 'signup_disabled') return 'No se pueden crear cuentas nuevas en esta app.';
+  if (code === 'email_address_not_authorized') return 'Supabase no puede mandar mails a esa dirección. Usá el email de tu cuenta de Supabase.';
+  if (status === 429) return 'Hubo muchos intentos seguidos. Esperá unos minutos y probá de nuevo.';
+  return `No se pudo entrar: ${msg}`;
 }
 
 // ---------- Sincronización automática ----------
@@ -111,7 +123,7 @@ async function runSync() {
     await setMeta('sync:lastSyncAt', lastSync);
     setState({ status: 'synced', lastSync });
   } catch (e) {
-    const error = friendlyError(e);
+    const error = syncError(e);
     setState({ status: navigator.onLine ? 'error' : 'offline', error });
   } finally {
     running = false;
@@ -135,8 +147,13 @@ function onSession(session: { user: { id: string; email?: string } } | null) {
 export function initCloud(): void {
   if (!SUPABASE_URL || !SUPABASE_KEY || client) return;
   client = createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'gym-auth' },
+    // PKCE: al volver de Google los datos llegan en ?code=…, sin pisar la navegación por hash.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'gym-auth' },
   });
+  void fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })
+    .then((r) => r.json())
+    .then((r: { external?: { google?: boolean } }) => setState({ google: r.external?.google === true }))
+    .catch(() => {}); // sin conexión: queda solo email y contraseña
   client.auth.onAuthStateChange((_event, session) => onSession(session));
   void getMeta('sync:lastSyncAt').then((v) => v && !state.lastSync && setState({ lastSync: v }));
 
@@ -158,16 +175,33 @@ export function initCloud(): void {
 
 // ---------- Entrar y salir ----------
 
-export async function sendCode(email: string): Promise<void> {
+/** Dirección de esta app (GitHub Pages, Vercel o desarrollo). Tiene que estar permitida en Supabase. */
+const appUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).href;
+
+export async function signIn(email: string, password: string): Promise<void> {
   if (!client) throw new Error('La nube no está configurada.');
-  const { error } = await client.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
-  if (error) throw new Error(friendlyError(error));
+  const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(authError(error));
 }
 
-export async function verifyCode(email: string, code: string): Promise<void> {
+/** Crea la cuenta. Devuelve true si falta confirmar el email antes de entrar. */
+export async function signUp(email: string, password: string): Promise<boolean> {
   if (!client) throw new Error('La nube no está configurada.');
-  const { error } = await client.auth.verifyOtp({ email: email.trim(), token: code.replace(/\D/g, ''), type: 'email' });
-  if (error) throw new Error(friendlyError(error));
+  const { data, error } = await client.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { emailRedirectTo: `${appUrl()}?confirmado=1` },
+  });
+  if (error) throw new Error(authError(error));
+  // Si el email ya tenía cuenta, Supabase no da error pero devuelve el usuario sin identidades.
+  if (data.user?.identities?.length === 0) throw new Error(authError({ code: 'user_already_exists' }));
+  return !data.session;
+}
+
+export async function signInWithGoogle(): Promise<void> {
+  if (!client) throw new Error('La nube no está configurada.');
+  const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl() } });
+  if (error) throw new Error(authError(error));
 }
 
 /** Sale de la cuenta en este celular. Los datos quedan guardados en el celular. */

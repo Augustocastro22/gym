@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { requestSync, sendCode, signOut, useCloud, verifyCode, type CloudState } from '../data/cloud';
+import { requestSync, signIn, signInWithGoogle, signOut, signUp, useCloud, type CloudState } from '../data/cloud';
 
 function ago(iso: string): string {
   const min = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
@@ -26,7 +26,7 @@ function statusText(s: CloudState): { text: string; error?: boolean } {
   }
 }
 
-/** Cuenta en la nube: entrar con un código por email, ver si está todo subido, salir. */
+/** Cuenta en la nube: entrar o crearla, ver si está todo subido, salir. */
 export function CloudCard() {
   const cloud = useCloud();
   const [, tick] = useState(0);
@@ -46,7 +46,7 @@ export function CloudCard() {
       </section>
     );
   }
-  if (cloud.status === 'signed-out') return <SignIn />;
+  if (cloud.status === 'signed-out') return <SignIn google={cloud.google === true} />;
 
   const status = statusText(cloud);
   return (
@@ -54,7 +54,7 @@ export function CloudCard() {
       <h2 className="section-title">Nube</h2>
       <p>
         Entraste como <strong>{cloud.email}</strong>. Todo lo que cargás se guarda también en la nube, y lo ves en
-        cualquier celular donde entres con este email.
+        cualquier celular donde entres con esta cuenta.
       </p>
       <p className={`small ${status.error ? 'error-text' : 'muted'}`} role="status">
         {status.text}
@@ -74,25 +74,25 @@ export function CloudCard() {
   );
 }
 
-function SignIn() {
+const MIN_PASSWORD = 8;
+
+function SignIn({ google }: { google: boolean }) {
+  const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState(() => localStorage.getItem('gym-last-email') ?? '');
-  const [code, setCode] = useState('');
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [password, setPassword] = useState('');
+  const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const codeOk = /^\d{6,10}$/.test(code.replace(/\D/g, ''));
+  const passwordOk = password.length >= (creating ? MIN_PASSWORD : 1);
 
-  async function send() {
-    if (!emailOk || busy) return;
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await sendCode(email);
-      localStorage.setItem('gym-last-email', email.trim());
-      setSentTo(email.trim());
-      setCode('');
+      await action();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -100,85 +100,75 @@ function SignIn() {
     }
   }
 
-  async function verify() {
-    if (!sentTo || !codeOk || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await verifyCode(sentTo, code);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
+  const submit = () =>
+    run(async () => {
+      if (!emailOk || !passwordOk) return;
+      localStorage.setItem('gym-last-email', email.trim());
+      if (!creating) return signIn(email, password);
+      if (await signUp(email, password)) {
+        setConfirmSentTo(email.trim());
+        setCreating(false);
+      }
+    });
 
   return (
     <section className="card">
       <h2 className="section-title">Nube</h2>
-      {!sentTo ? (
-        <>
-          <p>
-            Entrá con tu email para guardar todo también en la nube. Te mandamos un código, sin contraseña. Lo hacés una
-            sola vez en cada celular.
-          </p>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send();
-            }}
-          >
-            <input
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="tu@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              aria-label="Email"
-            />
-            <button className="primary big" type="submit" disabled={!emailOk || busy}>
-              {busy ? 'Mandando…' : 'Mandarme el código'}
-            </button>
-          </form>
-        </>
+      {confirmSentTo ? (
+        <p className="message">
+          Te mandamos un mail a <strong>{confirmSentTo}</strong>. Tocá el link para confirmar tu cuenta (si no llega,
+          mirá en spam) y después volvé acá y entrá con tu contraseña.
+        </p>
       ) : (
-        <>
-          <p>
-            Te mandamos un código a <strong>{sentTo}</strong>. Escribilo acá (si no llega, mirá en spam).
-          </p>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void verify();
-            }}
-          >
-            <input
-              className="code-input"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="123456"
-              maxLength={12}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              aria-label="Código"
-              autoFocus
-            />
-            <button className="primary big" type="submit" disabled={!codeOk || busy}>
-              {busy ? 'Entrando…' : 'Entrar'}
-            </button>
-          </form>
-          <div className="row-between">
-            <button className="link small" onClick={() => setSentTo(null)}>
-              Cambiar el email
-            </button>
-            <button className="link small" onClick={send} disabled={busy}>
-              Mandar otro código
-            </button>
-          </div>
-        </>
+        <p>Entrá para guardar todo también en la nube. Lo hacés una sola vez en cada celular.</p>
       )}
+
+      {google && (
+        <button className="secondary big" onClick={() => run(signInWithGoogle)} disabled={busy}>
+          Entrar con Google
+        </button>
+      )}
+
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <input
+          type="email"
+          name="email"
+          inputMode="email"
+          autoComplete="username"
+          placeholder="tu@email.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-label="Email"
+        />
+        <input
+          type="password"
+          name="password"
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          placeholder={creating ? `Contraseña (${MIN_PASSWORD} caracteres o más)` : 'Contraseña'}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-label="Contraseña"
+        />
+        <button className="primary big" type="submit" disabled={!emailOk || !passwordOk || busy}>
+          {busy ? 'Un momento…' : creating ? 'Crear cuenta' : 'Entrar'}
+        </button>
+      </form>
+
+      <button
+        className="link small"
+        onClick={() => {
+          setCreating(!creating);
+          setError(null);
+        }}
+      >
+        {creating ? 'Ya tengo cuenta' : 'Crear una cuenta'}
+      </button>
       {error && <p className="message error">{error}</p>}
     </section>
   );

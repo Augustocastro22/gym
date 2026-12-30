@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useRoute, go } from './router';
 import { Home } from './screens/Home';
 import { WorkoutScreen } from './screens/Workout';
@@ -13,6 +14,31 @@ const FULL_SCREEN = new Set(['workout', 'routine', 'import']);
 
 export function App() {
   const route = useRoute();
+  // El link del mail de confirmación abre el navegador, no la app agregada a la pantalla de inicio.
+  const [confirmed, setConfirmed] = useState(
+    // Si el link venció, Supabase vuelve con un error: ahí no hay nada confirmado.
+    () => /[?&]confirmado=/.test(window.location.search) && !/error=/.test(window.location.href),
+  );
+
+  if (confirmed) {
+    return (
+      <main>
+        <div className="screen">
+          <h1>Email confirmado</h1>
+          <p>Tu cuenta ya está lista. Volvé a la app en tu pantalla de inicio y entrá con tu contraseña desde Datos.</p>
+          <button
+            className="secondary big"
+            onClick={() => {
+              window.history.replaceState(null, '', window.location.pathname);
+              setConfirmed(false);
+            }}
+          >
+            Seguir en este navegador
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <>

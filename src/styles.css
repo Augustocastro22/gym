@@ -713,7 +713,7 @@ details.card summary {
 
 /* Nube */
 .card input[type='email'],
-.code-input {
+.card input[type='password'] {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -721,12 +721,6 @@ details.card summary {
   font-size: 1.1rem;
   min-height: 52px;
   width: 100%;
-}
-.code-input {
-  font-size: 1.6rem;
-  letter-spacing: 0.3em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 .error-text {
   color: var(--danger);

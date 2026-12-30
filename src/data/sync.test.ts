@@ -5,8 +5,13 @@ import {
   addSet,
   createExercise,
   db,
+  deleteCombo,
   deleteSet,
+  ensureDefaults,
   getMeta,
+  listCombos,
+  listExercises,
+  renameExercise,
   importBackup,
   exportBackup,
   setsForWorkout,
@@ -87,6 +92,22 @@ describe('sincronización', () => {
       [40, 10],
       [42.5, 8],
     ]);
+  });
+
+  it('un celular nuevo no pisa lo que se renombró o borró de lo que trae la app', async () => {
+    const cloud = new FakeCloud();
+    await ensureDefaults();
+    const [combo] = await listCombos();
+    const exercise = (await listExercises())[0];
+    await renameExercise(exercise.id, 'Mi nombre');
+    await deleteCombo(combo.id);
+    await syncOnce(cloud, 'u1');
+
+    await wipePhone(); // celular nuevo: carga lo que trae la app y después sincroniza
+    await ensureDefaults();
+    await syncOnce(cloud, 'u1');
+    expect((await db.exercises.get(exercise.id))?.name).toBe('Mi nombre');
+    expect((await listCombos()).some((c) => c.id === combo.id)).toBe(false);
   });
 
   it('si cambió en los dos lados, queda lo más nuevo', async () => {

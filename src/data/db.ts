@@ -244,6 +244,9 @@ export async function deleteCombo(id: string): Promise<void> {
 // ---------- Datos que trae la app ----------
 
 const SEED_VERSION = '1';
+// Fecha fija y vieja: así, al sincronizar un celular nuevo, lo que trae la app nunca pisa
+// un ejercicio o una combinación que ya se cambió o se borró en otro.
+const SEED_DATE = '2026-01-01T00:00:00.000Z';
 
 /**
  * Carga los ejercicios típicos y las combinaciones de siempre la primera vez que se abre la app.
@@ -255,7 +258,7 @@ export async function ensureDefaults(): Promise<void> {
       const existing = await db.exercises.toArray();
       const names = new Set(existing.map((e) => normalize(e.name)));
       const ids = new Set(existing.map((e) => e.id));
-      const t = now();
+      const t = SEED_DATE;
       for (const [group, list] of Object.entries(DEFAULT_EXERCISES) as [MuscleGroup, string[]][]) {
         for (const name of list) {
           const id = seedId(name);
@@ -267,7 +270,7 @@ export async function ensureDefaults(): Promise<void> {
     }
     if ((await getMeta('seed:combos')) !== SEED_VERSION) {
       const existing = await db.combos.toArray();
-      const t = now();
+      const t = SEED_DATE;
       for (const [i, groups] of DEFAULT_COMBOS.entries()) {
         const id = seedId(groups.join(' '));
         if (existing.some((c) => c.id === id || sameGroups(c.groups, groups))) continue;
