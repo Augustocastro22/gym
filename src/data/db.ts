@@ -3,6 +3,7 @@
 
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
+import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit } from './equipment';
 import { DEFAULT_COMBOS, DEFAULT_EXERCISES, seedId } from './defaults';
 import {
   LEGACY_DAY_TYPES,
@@ -129,20 +130,26 @@ const normalize = (s: string) =>
     .replace(/\s+/g, ' ');
 
 /** Crea el ejercicio, o devuelve el que ya existe con el mismo nombre (sin importar mayúsculas ni tildes). */
-export async function createExercise(name: string, group: MuscleGroup): Promise<Exercise> {
+export async function createExercise(name: string, group: MuscleGroup, equipment?: Equipment): Promise<Exercise> {
   const clean = name.trim().replace(/\s+/g, ' ');
   if (!clean) throw new Error('El ejercicio necesita un nombre');
   const existing = (await listExercises()).find((e) => normalize(e.name) === normalize(clean));
   if (existing) return existing;
-  const exercise: Exercise = { ...base(), name: clean, group };
+  const exercise: Exercise = { ...base(), name: clean, group, equipment: equipment ?? guessEquipment(clean) };
   await db.exercises.add(exercise);
   return exercise;
 }
 
 export async function renameExercise(id: string, name: string): Promise<void> {
   const clean = name.trim().replace(/\s+/g, ' ');
-  if (!clean) return;
-  await db.exercises.update(id, { name: clean, updatedAt: now() });
+  const exercise = await db.exercises.get(id);
+  if (!clean || !exercise) return;
+  // Con qué se hace no cambia por cambiarle el nombre.
+  await db.exercises.update(id, { name: clean, equipment: equipmentOf(exercise), updatedAt: now() });
+}
+
+export async function setEquipment(id: string, equipment: Equipment): Promise<void> {
+  await db.exercises.update(id, { equipment, updatedAt: now() });
 }
 
 export { normalize as normalizeName };
@@ -318,13 +325,25 @@ export async function lastSessionSets(exerciseId: string, beforeDate: string): P
 export async function addSet(workout: Workout, exerciseId: string, weight: number, reps: number): Promise<WorkoutSet> {
   const sameExercise = (await setsForWorkout(workout.id)).filter((s) => s.exerciseId === exerciseId);
   const order = sameExercise.reduce((max, s) => Math.max(max, s.order), 0) + 1;
-  const set: WorkoutSet = { ...base(), workoutId: workout.id, exerciseId, date: workout.date, order, weight, reps };
+  const exercise = await db.exercises.get(exerciseId);
+  const unit = exercise ? unitFor(equipmentOf(exercise)) : 'kg';
+  const set: WorkoutSet = { ...base(), workoutId: workout.id, exerciseId, date: workout.date, order, weight, unit, reps };
   await db.sets.add(set);
   return set;
 }
 
 export async function updateSet(id: string, weight: number, reps: number): Promise<void> {
   await db.sets.update(id, { weight, reps, updatedAt: now() });
+}
+
+/** Corrige la unidad de las series ya cargadas de un ejercicio, sin tocar los números. */
+export async function convertSets(exerciseId: string, unit: Unit): Promise<void> {
+  const t = now();
+  await db.transaction('rw', db.sets, async () => {
+    for (const s of await setsForExercise(exerciseId)) {
+      if (unitOf(s) !== unit) await db.sets.update(s.id, { unit, updatedAt: t });
+    }
+  });
 }
 
 /** Marca la serie como borrada y renumera las que quedan de ese ejercicio. */

@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createExercise, listExercises, normalizeName } from '../data/db';
+import { equipmentOf, guessEquipment, type Equipment } from '../data/equipment';
 import { MUSCLE_GROUPS, groupLabel, type Exercise, type MuscleGroup } from '../data/types';
+import { EquipmentIcon } from './EquipmentIcon';
+import { EquipmentOptions } from './EquipmentOptions';
 import { Sheet } from './Sheet';
 
 /**
@@ -25,6 +28,7 @@ export function ExercisePicker({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [newGroup, setNewGroup] = useState<MuscleGroup>(initialGroup ?? groups[0] ?? 'otro');
+  const [newEquipment, setNewEquipment] = useState<Equipment | null>(null); // null: lo que diga el nombre
   const [creating, setCreating] = useState(false);
   const all = useLiveQuery(listExercises);
 
@@ -38,14 +42,17 @@ export function ExercisePicker({
   const others = searching && groups.length > 0 ? available.filter((e) => !groups.includes(e.group)) : [];
 
   async function create() {
-    const e = await createExercise(query, newGroup);
+    const e = await createExercise(query, newGroup, newEquipment ?? undefined);
     onPick(e);
   }
 
   const item = (e: Exercise, showGroup: boolean) => (
     <li key={e.id}>
       <button className="list-item" onClick={() => onPick(e)}>
-        <span>{e.name}</span>
+        <span className="with-icon">
+          <EquipmentIcon type={equipmentOf(e)} />
+          {e.name}
+        </span>
         {showGroup && <span className="muted small">{groupLabel(e.group)}</span>}
       </button>
     </li>
@@ -110,6 +117,8 @@ export function ExercisePicker({
                   </button>
                 ))}
               </div>
+              <p className="small">¿Con qué se hace?</p>
+              <EquipmentOptions value={newEquipment ?? guessEquipment(query)} onChange={setNewEquipment} />
               <button className="primary" onClick={create}>
                 Crear y agregar
               </button>

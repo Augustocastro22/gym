@@ -40,6 +40,9 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Gráfico del volumen de cada día (suma de peso × repeticiones de todas las series), para ver la tendencia.
 - Todos los ejercicios llevan peso. No hace falta un caso para ejercicios sin peso como las dominadas (decidido el 17/12/2026).
 - En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
+- Cada ejercicio es de mancuernas, barra, ladrillos o discos, con su dibujo al lado, y se cambia tocando el dibujo (decidido el 30/12/2026).
+  - En los de ladrillos (máquinas y poleas, por ejemplo el peck deck) se anota la cantidad de ladrillos en vez de los kg.
+  - Kilos y ladrillos no se suman ni se comparan. Lo cargado antes en kg queda igual hasta que se corrige desde la app.
 - Meta semanal (decidido el 17/12/2026):
   - La semana va de lunes a domingo.
   - La primera vez que se abre la app en la semana, pregunta cuántos días se va a ir, de 1 a 6 (7 no es posible). La meta se puede cambiar durante la semana.

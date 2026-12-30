@@ -726,3 +726,53 @@ details.card summary {
   justify-content: center;
   text-align: center;
 }
+
+/* Con qué se hace: mancuernas, barra, ladrillos, discos */
+.equipment-icon {
+  fill: var(--accent);
+  flex: none;
+}
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.exercise-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.exercise-top .exercise-head {
+  flex: 1;
+  min-width: 0;
+}
+.equipment-button {
+  flex: none;
+  width: 52px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.equipment-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.equipment-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  text-align: center;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+}
+.equipment-option.selected {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}

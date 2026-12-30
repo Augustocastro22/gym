@@ -57,6 +57,19 @@ describe('series', () => {
     expect(days[0].volume).toBe(42.5 * 8 + 40 * 6);
   });
 
+  it('con ladrillos dice la cantidad, y nunca suma ladrillos con kilos', () => {
+    const plates = [
+      { date: '2026-12-30', order: 1, weight: 8, reps: 12, unit: 'ladrillos' as const },
+      { date: '2026-12-30', order: 2, weight: 8, reps: 10, unit: 'ladrillos' as const },
+    ];
+    expect(summarizeSets(plates)).toBe('8 ladrillos × 12 / 10');
+    expect(summarizeSets([plates[0], { ...plates[1], weight: 9 }])).toBe('8×12 / 9×10 ladrillos');
+    expect(groupByDate(plates)[0]).toMatchObject({ unit: 'ladrillos', volume: 176 });
+    const mixed = [plates[0], { ...plates[1], weight: 40, unit: undefined }];
+    expect(summarizeSets(mixed)).toBe('8 ladrillos × 12 / 40 kg × 10');
+    expect(groupByDate(mixed)[0].unit).toBeNull();
+  });
+
   it('formatea pesos con coma decimal', () => {
     expect(formatWeight(40)).toBe('40');
     expect(formatWeight(37.5)).toBe('37,5');

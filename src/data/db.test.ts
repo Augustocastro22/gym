@@ -2,6 +2,11 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addSet,
+  convertSets,
+  getExercise,
+  renameExercise,
+  setEquipment,
+  setsForExercise,
   createExercise,
   createRoutine,
   deleteRoutine,
@@ -22,6 +27,7 @@ import {
   startWorkout,
   trainedDates,
 } from './db';
+import { equipmentOf, unitOf } from './equipment';
 
 beforeEach(async () => {
   await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.combos.clear(), db.routines.clear(), db.meta.clear()]);
@@ -212,5 +218,50 @@ describe('editar series', () => {
       [2, 42.5, 8],
     ]);
     expect(sets[1].updatedAt >= sets[1].createdAt).toBe(true);
+  });
+});
+
+describe('mancuernas, barra, ladrillos y discos', () => {
+  it('los ejercicios que trae la app ya vienen clasificados', async () => {
+    await ensureDefaults();
+    const by = new Map((await listExercises()).map((e) => [e.name, equipmentOf(e)]));
+    const names = (type: string) => [...by].filter(([, t]) => t === type).map(([n]) => n).sort((a, b) => a.localeCompare(b, 'es'));
+    expect(names('discos')).toEqual(['Giros rusos con disco', 'Prensa', 'Sentadilla hack']);
+    expect(names('barra')).toEqual([
+      'Curl con barra', 'Curl con barra Z', 'Curl en banco Scott', 'Hip thrust', 'Peso muerto', 'Peso muerto rumano',
+      'Press banca agarre cerrado', 'Press banca con barra', 'Press banca declinado con barra', 'Press banca inclinado con barra',
+      'Press francés', 'Press militar con barra', 'Remo al mentón', 'Remo con barra', 'Sentadilla con barra',
+    ]);
+    expect(names('mancuernas')).toEqual([
+      'Aperturas con mancuernas', 'Curl alternado con mancuernas', 'Curl concentrado', 'Curl martillo', 'Encogimientos con mancuernas',
+      'Estocadas con mancuernas', 'Extensión de tríceps con mancuerna', 'Pájaros', 'Patada de tríceps', 'Press Arnold',
+      'Press de hombros con mancuernas', 'Press inclinado con mancuernas', 'Press plano con mancuernas', 'Remo con mancuerna',
+      'Sentadilla búlgara', 'Vuelos frontales', 'Vuelos laterales',
+    ]);
+    for (const n of ['Peck deck', 'Jalón al pecho', 'Tríceps en polea con barra', 'Sillón de cuádriceps']) expect(by.get(n)).toBe('ladrillos');
+  });
+
+  it('una serie se guarda en la unidad del ejercicio', async () => {
+    const w = await startWorkout('2026-12-30', ['pecho']);
+    const peck = await createExercise('Peck deck', 'pecho');
+    const press = await createExercise('Press banca con barra', 'pecho');
+    expect((await addSet(w, peck.id, 8, 12)).unit).toBe('ladrillos');
+    expect((await addSet(w, press.id, 40, 10)).unit).toBe('kg');
+  });
+
+  it('cambiar con qué se hace no toca lo cargado, hasta que se pide corregirlo', async () => {
+    const w = await startWorkout('2026-12-30', ['pecho']);
+    const e = await createExercise('Mi ejercicio raro', 'pecho');
+    await addSet(w, e.id, 8, 12);
+    await setEquipment(e.id, 'ladrillos');
+    expect((await setsForExercise(e.id)).map(unitOf)).toEqual(['kg']);
+    await convertSets(e.id, 'ladrillos');
+    expect((await setsForExercise(e.id)).map((s) => [s.weight, unitOf(s)])).toEqual([[8, 'ladrillos']]);
+  });
+
+  it('renombrar no cambia con qué se hace', async () => {
+    const e = await createExercise('Press de pecho en máquina', 'pecho');
+    await renameExercise(e.id, 'Hammer');
+    expect(equipmentOf((await getExercise(e.id))!)).toBe('ladrillos');
   });
 });

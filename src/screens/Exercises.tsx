@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { EquipmentIcon } from '../components/EquipmentIcon';
 import { allSets, listExercises } from '../data/db';
+import { equipmentOf } from '../data/equipment';
 import { MUSCLE_GROUPS } from '../data/types';
 import { formatShort } from '../lib/dates';
 import { go } from '../router';
@@ -38,7 +40,10 @@ export function Exercises() {
                 return (
                   <li key={e.id}>
                     <button className="list-item" onClick={() => go(`/ejercicio/${e.id}`)}>
-                      <span>{e.name}</span>
+                      <span className="with-icon">
+                        <EquipmentIcon type={equipmentOf(e)} />
+                        {e.name}
+                      </span>
                       <span className="muted small">{d && formatShort(d)}</span>
                     </button>
                   </li>

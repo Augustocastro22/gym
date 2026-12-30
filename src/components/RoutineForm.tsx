@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { listExercises, type RoutineDraft } from '../data/db';
+import { equipmentOf } from '../data/equipment';
 import { groupsLabel, type Exercise, type MuscleGroup } from '../data/types';
 import { newId } from '../lib/ids';
+import { EquipmentIcon } from './EquipmentIcon';
 import { ExercisePicker } from './ExercisePicker';
 import { GroupChips } from './GroupChips';
 
@@ -96,7 +98,10 @@ export function RoutineForm({
               <div className="routine-item-head">
                 <button className="routine-item-name" onClick={() => setPicking(item.key)}>
                   {exercise ? (
-                    <strong>{exercise.name}</strong>
+                    <strong className="with-icon">
+                      <EquipmentIcon type={equipmentOf(exercise)} />
+                      {exercise.name}
+                    </strong>
                   ) : (
                     <strong className="accent">Elegir ejercicio: «{item.readName}»</strong>
                   )}

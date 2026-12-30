@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { EquipmentIcon } from '../components/EquipmentIcon';
+import { EquipmentSheet } from '../components/EquipmentSheet';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { GroupChips } from '../components/GroupChips';
 import { REST_OPTIONS, RestTimer } from '../components/RestTimer';
@@ -18,11 +20,12 @@ import {
   updateSet,
   updateWorkout,
 } from '../data/db';
+import { equipmentOf, unitFor, unitOf } from '../data/equipment';
 import { groupsLabel, type Exercise, type RoutineItem, type Workout, type WorkoutSet } from '../data/types';
 import { unlockAudio } from '../lib/alerts';
 import { formatShort } from '../lib/dates';
 import { firstReps } from '../lib/routineText';
-import { formatWeight, summarizeSets } from '../lib/stats';
+import { formatLoad, formatWeight, summarizeSets } from '../lib/stats';
 import { useWakeLock } from '../lib/useWakeLock';
 import { back, go } from '../router';
 
@@ -199,7 +202,10 @@ function ExerciseBlock({
   const [reps, setReps] = useState('10');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<WorkoutSet | null>(null);
+  const [changing, setChanging] = useState(false);
   const touched = useRef(false);
+  const equipment = equipmentOf(exercise);
+  const unit = editing ? unitOf(editing) : unitFor(equipment);
 
   // Valores sugeridos para la próxima serie:
   // peso de la serie anterior de hoy (o de la última vez); repeticiones de la rutina si las da
@@ -207,7 +213,8 @@ function ExerciseBlock({
   const prev = sets[sets.length - 1] ?? last?.[0];
   const perSet = repsPerSet(target);
   const suggested = {
-    weight: prev ? formatWeight(prev.weight) : '',
+    // Si la anterior está en kg y ahora van ladrillos (o al revés), ese número no sirve.
+    weight: prev && unitOf(prev) === unitFor(equipment) ? formatWeight(prev.weight) : '',
     reps: String(perSet[sets.length] ?? prev?.reps ?? (target ? firstReps(target.reps) : null) ?? 10),
   };
   const applySuggested = () => {
@@ -216,7 +223,7 @@ function ExerciseBlock({
   };
   useEffect(() => {
     if (!touched.current && !editing) applySuggested();
-  }, [prev?.id, sets.length, target?.reps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prev?.id, prev?.unit, equipment, sets.length, target?.reps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const w = parseNumber(weight);
   const r = parseNumber(reps);
@@ -256,7 +263,7 @@ function ExerciseBlock({
   }
 
   async function remove(s: WorkoutSet) {
-    if (!confirm(`¿Borrar la serie ${s.order} (${formatWeight(s.weight)} kg × ${s.reps})?`)) return;
+    if (!confirm(`¿Borrar la serie ${s.order} (${formatLoad(s.weight, unitOf(s))} × ${s.reps})?`)) return;
     if (editing?.id === s.id) cancelEdit();
     await deleteSet(s.id);
   }
@@ -270,19 +277,29 @@ function ExerciseBlock({
 
   return (
     <section className={`card exercise ${expanded ? 'expanded' : ''} ${done ? 'done' : ''}`}>
-      <button className="exercise-head" onClick={onToggle} aria-expanded={expanded}>
-        <span>
-          <strong>{exercise.name}</strong>
-          {!expanded && sets.length > 0 && <span className="muted small block">{summarizeSets(sets)}</span>}
-          {!expanded && sets.length === 0 && target && (
-            <span className="muted small block">Objetivo: {targetText(target)}</span>
-          )}
-        </span>
-        <span className="badge">
-          {target?.sets ? `${sets.length}/${target.sets}` : sets.length} {(target?.sets ?? sets.length) === 1 ? 'serie' : 'series'}
-          {done && ' ✓'}
-        </span>
-      </button>
+      <div className="exercise-top">
+        <button
+          className="equipment-button"
+          onClick={() => setChanging(true)}
+          aria-label={`Cambiar con qué se hace ${exercise.name}`}
+        >
+          <EquipmentIcon type={equipment} size={34} />
+        </button>
+        <button className="exercise-head" onClick={onToggle} aria-expanded={expanded}>
+          <span>
+            <strong>{exercise.name}</strong>
+            {!expanded && sets.length > 0 && <span className="muted small block">{summarizeSets(sets)}</span>}
+            {!expanded && sets.length === 0 && target && (
+              <span className="muted small block">Objetivo: {targetText(target)}</span>
+            )}
+          </span>
+          <span className="badge">
+            {target?.sets ? `${sets.length}/${target.sets}` : sets.length} {(target?.sets ?? sets.length) === 1 ? 'serie' : 'series'}
+            {done && ' ✓'}
+          </span>
+        </button>
+      </div>
+      {changing && <EquipmentSheet exercise={exercise} onClose={() => setChanging(false)} />}
 
       {expanded && (
         <>
@@ -294,6 +311,11 @@ function ExerciseBlock({
           {last && last.length > 0 && (
             <p className="last-time small">
               La última vez ({formatShort(last[0].date)}): <strong>{summarizeSets(last)}</strong>
+              {last.some((s) => unitOf(s) !== unitFor(equipment)) && (
+                <button className="link small block" onClick={() => setChanging(true)}>
+                  ¿Eran {unitFor(equipment)}? Corregir
+                </button>
+              )}
             </p>
           )}
 
@@ -303,7 +325,7 @@ function ExerciseBlock({
                 <li key={s.id} className={editing?.id === s.id ? 'editing' : ''}>
                   <span className="set-num">{s.order}</span>
                   <button className="set-value" onClick={() => startEdit(s)} aria-label={`Editar serie ${s.order}`}>
-                    {formatWeight(s.weight)} kg × {s.reps}
+                    {formatLoad(s.weight, unitOf(s))} × {s.reps}
                     <span className="muted small"> · editar</span>
                   </button>
                   <button className="icon-button small" onClick={() => remove(s)} aria-label={`Borrar serie ${s.order}`}>
@@ -316,11 +338,13 @@ function ExerciseBlock({
 
           <div className="editor">
             <Stepper
-              label={/mancuerna/i.test(exercise.name) ? 'Peso de una mancuerna' : 'Peso'}
+              label={
+                unit === 'ladrillos' ? 'Cantidad de ladrillos' : equipment === 'mancuernas' ? 'Peso de una mancuerna' : 'Peso'
+              }
               value={weight}
               onChange={edit(setWeight)}
-              step={2.5}
-              unit="kg"
+              step={unit === 'ladrillos' ? 1 : 2.5}
+              unit={unit === 'kg' ? 'kg' : undefined}
               decimal
             />
             <Stepper label="Repeticiones" value={reps} onChange={edit(setReps)} step={1} />
