@@ -31,13 +31,15 @@ function setState(next: Partial<CloudState>) {
   listeners.forEach((l) => l());
 }
 
+export const cloudState = (): CloudState => state;
+
 export function useCloud(): CloudState {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => state,
+    cloudState,
   );
 }
 
@@ -191,6 +193,22 @@ function storedUser(): User | null {
   }
 }
 
+/**
+ * Al abrir la app casi siempre hay que renovar la sesión (dura una hora). Supabase la borra ante casi
+ * cualquier error que no sea un corte de internet: demasiados pedidos, proyecto pausado, un Wi-Fi que
+ * bloquea. Eso es pasajero, así que se hace pasar por falta de conexión y la cuenta queda abierta.
+ * Solo se cierra si Supabase contesta que esa sesión ya no sirve.
+ */
+const cloudFetch: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init);
+  const url = input instanceof Request ? input.url : String(input);
+  if (res.ok || !url.includes('grant_type=refresh_token')) return res;
+  const body = await res.clone().json().catch(() => null);
+  const rejected = [400, 401, 403, 404, 422].includes(res.status) && Boolean(body?.error_code ?? body?.code);
+  if (!rejected) throw new TypeError(`Failed to fetch (${res.status})`);
+  return res;
+};
+
 async function enter(user: User): Promise<void> {
   if (userId === user.id) {
     setState({ email: user.email });
@@ -219,6 +237,7 @@ export function initCloud(): void {
   client = createClient(SUPABASE_URL, SUPABASE_KEY, {
     // PKCE: al volver de Google los datos llegan en ?code=…, sin pisar la navegación por hash.
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: AUTH_KEY },
+    global: { fetch: cloudFetch },
   });
   void fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })
     .then((r) => r.json())
