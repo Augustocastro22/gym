@@ -31,6 +31,10 @@ export function formatLoad(weight: number, unit: Unit): string {
   return `${formatWeight(weight)} ${unit === 'ladrillos' && weight === 1 ? 'ladrillo' : unit}`;
 }
 
+/** Series en las que se anotaron solo las repeticiones. */
+const noWeight = (sets: { weight: number }[]) => sets.length > 0 && sets.every((s) => s.weight === 0);
+const totalReps = (sets: { reps: number }[]) => sets.reduce((t, s) => t + s.reps, 0);
+
 /** La unidad de todas las series, o null si hay mezcladas. */
 function commonUnit(sets: { unit?: Unit }[]): Unit | null {
   const unit = unitOf(sets[0]);
@@ -41,10 +45,12 @@ function commonUnit(sets: { unit?: Unit }[]): Unit | null {
  * Resumen de las series de un ejercicio en un día.
  * Mismo peso en todas: "40 kg × 10 / 10 / 8 / 6".
  * Pesos distintos: "40×10 / 40×10 / 35×8 kg". Igual con ladrillos.
+ * Sin peso: "10 / 10".
  */
 export function summarizeSets(sets: Pick<SetLike, 'weight' | 'unit' | 'reps' | 'order'>[]): string {
   if (sets.length === 0) return '';
   const sorted = [...sets].sort((a, b) => a.order - b.order);
+  if (noWeight(sorted)) return sorted.map((s) => s.reps).join(' / ');
   const unit = commonUnit(sorted);
   if (!unit) return sorted.map((s) => `${formatLoad(s.weight, unitOf(s))} × ${s.reps}`).join(' / ');
   const sameWeight = sorted.every((s) => s.weight === sorted[0].weight);
@@ -59,7 +65,7 @@ export function summarizeSets(sets: Pick<SetLike, 'weight' | 'unit' | 'reps' | '
  * Vacío si ya están en kilos o si no se sabe cuánto pesa cada ladrillo.
  */
 export function kgEquivalent(sets: Pick<SetLike, 'weight' | 'unit' | 'plateWeight' | 'plateUnit'>[]): string {
-  if (sets.every((s) => unitOf(s) === 'kg')) return '';
+  if (noWeight(sets) || sets.every((s) => unitOf(s) === 'kg')) return '';
   const kg = sets.map(kgOf).filter((v) => v !== null);
   if (kg.length < sets.length) return '';
   const min = formatKg(Math.min(...kg));
@@ -69,9 +75,10 @@ export function kgEquivalent(sets: Pick<SetLike, 'weight' | 'unit' | 'plateWeigh
 
 /**
  * Volumen de un grupo de series: en kilos si se conocen los de todas (las libras se pasan),
- * en ladrillos si son todas de ladrillos, o null si no se pueden sumar.
+ * en ladrillos si son todas de ladrillos, o null si no se pueden sumar. Sin peso, son las repeticiones.
  */
-function totalVolume(sets: SetLike[]): { volume: number; unit: 'kg' | 'ladrillos' } | null {
+function totalVolume(sets: SetLike[]): { volume: number; unit: 'kg' | 'ladrillos' | 'repeticiones' } | null {
+  if (noWeight(sets)) return { volume: totalReps(sets), unit: 'repeticiones' };
   const kg = sets.map(kgOf);
   if (kg.every((v) => v !== null)) return { volume: sets.reduce((t, s, i) => t + kg[i]! * s.reps, 0), unit: 'kg' };
   if (sets.every((s) => unitOf(s) === 'ladrillos')) return { volume: volume(sets), unit: 'ladrillos' };
@@ -107,7 +114,7 @@ export interface DaySummary<T extends SetLike> {
   date: string;
   sets: T[];
   volume: number;
-  unit: 'kg' | 'ladrillos' | null; // del volumen; null si ese día no se puede sumar
+  unit: 'kg' | 'ladrillos' | 'repeticiones' | null; // del volumen; null si ese día no se puede sumar
 }
 
 /** Agrupa las series por día, del más nuevo al más viejo. */

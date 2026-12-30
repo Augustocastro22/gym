@@ -36,6 +36,7 @@ const routine: SharedRoutine = {
     item('Patada de tríceps', { group: 'triceps', equipment: 'mancuernas', sets: 3, reps: '' }),
     item('Extensión sobre la cabeza', { group: 'triceps', equipment: 'ladrillos' }),
     item('Prensa', { group: 'piernas', equipment: 'discos' }),
+    item('Cadera 90/90', { group: 'movilidad', equipment: 'sinpeso', sets: 2 }),
   ],
 };
 

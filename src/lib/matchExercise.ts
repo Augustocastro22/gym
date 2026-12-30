@@ -1,6 +1,7 @@
 // Busca, entre los ejercicios guardados, el que corresponde a un nombre leído de una rutina.
 // Entiende abreviaturas comunes ("c/ manc", "press bca") y errores chicos de lectura ("Prcss").
 
+import { MOBILITY } from '../data/equipment';
 import { CATALOG, catalogOf, otherNames, seedId, type CatalogEntry } from '../data/defaults';
 import type { MuscleGroup } from '../data/types';
 import { plain } from './routineText';
@@ -168,6 +169,7 @@ export function betterName(e: Candidate): CatalogEntry | null {
 }
 
 const GROUP_HINTS: [RegExp, MuscleGroup][] = [
+  [MOBILITY, 'movilidad'],
   [/curl|biceps|martillo|scott|predicador/, 'biceps'],
   [/triceps|frances|patada|copa|fondos/, 'triceps'],
   [/remo|jalon|dorsal|pullover|dominada|espalda|peso muerto(?! rumano)/, 'espalda'],

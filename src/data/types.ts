@@ -11,6 +11,7 @@ export type MuscleGroup =
   | 'triceps'
   | 'piernas'
   | 'abdominales'
+  | 'movilidad'
   | 'otro';
 
 export const MUSCLE_GROUPS: { id: MuscleGroup; label: string }[] = [
@@ -21,6 +22,7 @@ export const MUSCLE_GROUPS: { id: MuscleGroup; label: string }[] = [
   { id: 'triceps', label: 'Tríceps' },
   { id: 'piernas', label: 'Piernas' },
   { id: 'abdominales', label: 'Abdominales' },
+  { id: 'movilidad', label: 'Movilidad' },
   { id: 'otro', label: 'Otro' },
 ];
 

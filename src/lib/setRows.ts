@@ -42,8 +42,9 @@ export function suggestWeight(from: { weight: number; unit?: Unit } | undefined,
   return String(Math.round(unit === 'lb' ? from.weight / KG_PER_LB : toKg(from.weight, fromUnit)));
 }
 
-/** "20 × 10", con la unidad solo si no es la que se usa ahora. */
-export function previousText(set: WorkoutSet, unit: Unit): string {
+/** "20 × 10", con la unidad solo si no es la que se usa ahora. Sin unidad (ejercicio sin peso), "10". */
+export function previousText(set: WorkoutSet, unit: Unit | null): string {
+  if (unit === null && set.weight === 0) return String(set.reps);
   const load = unitOf(set) === unit ? formatWeight(set.weight) : formatLoad(set.weight, unitOf(set));
   return `${load} × ${set.reps}`;
 }

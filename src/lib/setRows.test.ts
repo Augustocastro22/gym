@@ -29,6 +29,8 @@ describe('tabla de series', () => {
     expect(buildRows({ sets: [], last, count: 1, unit: 'ladrillos', drafts: {} })[0].weight).toBe('');
     expect(previousText(last[0], 'kg')).toBe('20 × 10');
     expect(previousText(last[0], 'lb')).toBe('20 kg × 10');
+    expect(previousText(set(1, 0, 10), null)).toBe('10');
+    expect(previousText(last[0], null)).toBe('20 kg × 10');
   });
 });
 

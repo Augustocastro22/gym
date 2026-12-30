@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addSet, deleteSet, lastSessionSets, setWeightUnit, updateSet } from '../data/db';
-import { equipmentOf, kgOf, unitFor, unitOf, type Unit, type WeightUnit } from '../data/equipment';
+import { equipmentOf, isRepsOnly, kgOf, unitFor, unitOf, type Unit, type WeightUnit } from '../data/equipment';
 import type { Exercise, RoutineItem, Workout, WorkoutSet } from '../data/types';
 import { unlockAudio } from '../lib/alerts';
 import { buildRows, plannedSets, previousText, targetText, type Draft } from '../lib/setRows';
@@ -50,6 +50,7 @@ export function SetTable({
 
   const equipment = equipmentOf(exercise);
   const unit = unitFor(exercise);
+  const repsOnly = isRepsOnly(exercise);
   const planned = plannedSets(target, last);
   const rows = buildRows({ sets, last, target, count: planned + extra, unit, drafts });
   const finished = sets.length >= planned;
@@ -122,7 +123,7 @@ export function SetTable({
         onCell(null);
         return;
       }
-      const w = parseNumber(row.weight);
+      const w = repsOnly ? 0 : parseNumber(row.weight);
       const r = parseNumber(row.reps);
       if (w === null) return open(index, 'weight');
       if (r === null || r < 1) return open(index, 'reps');
@@ -177,7 +178,7 @@ export function SetTable({
       <div className="set-row set-labels" aria-hidden="true">
         <span>Serie</span>
         <span>Anterior</span>
-        <span>{unit === 'ladrillos' ? 'Ladrillos' : unit}</span>
+        <span>{repsOnly ? '' : unit === 'ladrillos' ? 'Ladrillos' : unit}</span>
         <span>Reps</span>
         <span />
       </div>
@@ -190,11 +191,15 @@ export function SetTable({
           <Fragment key={i}>
             <div className={`set-row ${row.set ? 'done' : ''} ${next ? 'next' : ''}`}>
               <span className="num">{i + 1}</span>
-              <span className="prev">{row.previous ? previousText(row.previous, unit) : '–'}</span>
-              <button className={`cell ${active('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
-                {shown('weight')}
-                {row.set && unitOf(row.set) !== unit && <small> {unitOf(row.set) === 'ladrillos' ? 'ladr.' : unitOf(row.set)}</small>}
-              </button>
+              <span className="prev">{row.previous ? previousText(row.previous, repsOnly ? null : unit) : '–'}</span>
+              {repsOnly ? (
+                <span />
+              ) : (
+                <button className={`cell ${active('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
+                  {shown('weight')}
+                  {row.set && unitOf(row.set) !== unit && <small> {unitOf(row.set) === 'ladrillos' ? 'ladr.' : unitOf(row.set)}</small>}
+                </button>
+              )}
               <button className={`cell ${active('reps')}`} onClick={() => open(i, 'reps')} aria-label={`Repeticiones de la serie ${i + 1}: ${shown('reps')}`}>
                 {shown('reps')}
               </button>
@@ -205,8 +210,8 @@ export function SetTable({
               </button>
             </div>
             {next && !cell && (
-              <div className="bumpers">
-                {bumper(i, 'weight')}
+              <div className={`bumpers ${repsOnly ? 'single' : ''}`}>
+                {!repsOnly && bumper(i, 'weight')}
                 {bumper(i, 'reps')}
               </div>
             )}

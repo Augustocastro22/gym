@@ -38,6 +38,19 @@ export function EquipmentIcon({ type, size = 28 }: { type: Equipment; size?: num
           <rect x="24" y="12.1" width="5.5" height="1.6" rx="0.8" />
         </>
       )}
+      {type === 'sinpeso' && (
+        <>
+          <circle cx="16" cy="3.8" r="2.8" />
+          <path
+            d="M7.5 4.5 16 10l8.5-5.5M16 10v5.5M10.5 22.5l5.5-7 5.5 7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
       {type === 'discos' && (
         <path
           fillRule="evenodd"

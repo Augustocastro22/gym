@@ -698,6 +698,10 @@ details.card summary {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+/* Si son impares, la última ocupa todo el ancho. */
+.equipment-option:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .equipment-option {
   display: flex;
   flex-direction: column;
@@ -1069,6 +1073,9 @@ details.card summary {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   padding: 4px 0 12px;
+}
+.bumpers.single {
+  grid-template-columns: 1fr;
 }
 .bumper {
   display: grid;

@@ -47,7 +47,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Cuánto se descansa se elige al empezar el entrenamiento, o "Sin descanso" (decidido el 30/12/2026). Queda guardado para la próxima vez y se puede cambiar durante el entrenamiento. Al contador se le siguen sumando o restando 15 segundos.
 - Se puede cargar un entrenamiento de un día que ya pasó, desde el inicio (decidido el 30/12/2026). Cuenta en su fecha para la meta semanal y el avance, y no usa el descanso.
 - La app trae cargados unos 100 ejercicios con los nombres que se usan en el gimnasio (eran 55 el 17/12/2026; el 30/12/2026 se sumaron los que faltaban de dos rutinas reales). En Avance aparecen solo los que ya se hicieron.
-  - Entraron también los de abdominales y espinales que se hacen sin peso, porque están en las rutinas: por ahora se cargan con 0 kg. Los de movilidad quedaron afuera.
+  - Entraron también los de abdominales y espinales que se hacen sin peso, porque están en las rutinas: vienen como de discos y se pueden pasar a "Sin peso". Los de movilidad no vienen cargados: se crean.
 - Un ejercicio puede llamarse de varias maneras (decidido el 30/12/2026):
   - Cada uno tiene un nombre principal y otros nombres. Con cualquiera se encuentra al buscarlo y al cargar una rutina. Por ejemplo, "Depresiones" es "Pullover en polea" y "Dorsalera" es "Jalón al pecho".
   - Al crear uno que ya existe con otro nombre, la app pregunta si es ese.
@@ -74,7 +74,8 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - El avance se ve por ejercicio, en dos partes (decidido el 17/12/2026):
   - Historial con el detalle de cada día: fecha, peso y repeticiones de cada serie (por ejemplo, 40 kg × 10 / 10 / 8 / 6).
   - Gráfico del volumen de cada día (suma de peso × repeticiones de todas las series), para ver la tendencia.
-- La carga está pensada para ejercicios con peso, sin un caso aparte para los que no llevan (decidido el 17/12/2026). Desde el 30/12/2026 hay algunos sin peso en la lista, que se cargan con 0 kg: ver "Por decidir".
+- Un ejercicio puede ser "Sin peso" (decidido el 30/12/2026; hasta ahí todos llevaban peso): se anotan solo las repeticiones, y el historial dice "10 / 10". Es para movilidad, planchas y abdominales. Se elige en "¿Con qué se hace?", y la app lo propone sola si el nombre es de movilidad.
+- Movilidad es un grupo más, como los músculos, y se puede elegir para un día (decidido el 30/12/2026).
 - En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
 - Cada ejercicio es de mancuernas, barra, ladrillos o discos, con su dibujo al lado, y se cambia tocando el dibujo (decidido el 30/12/2026).
   - En los de ladrillos (máquinas y poleas, por ejemplo el peck deck) se anota la cantidad de ladrillos en vez de los kg.
@@ -130,5 +131,6 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-1. **Ejercicios sin peso o por tiempo** (plancha, abdominales): hoy se cargan con 0 kg y repeticiones.
-2. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.
+1. **Ejercicios por tiempo** (plancha): hoy los segundos se anotan como repeticiones.
+2. **Gráfico de los ejercicios sin peso:** hoy suma kilos × repeticiones, así que da siempre cero. Podría contar repeticiones.
+3. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.

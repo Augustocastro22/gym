@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { applyPlate, convertSets, setEquipment, setPlate, setsForExercise } from '../data/db';
-import { equipmentOf, unitFor, unitOf, type Equipment, type WeightUnit } from '../data/equipment';
+import { equipmentOf, isRepsOnly, unitFor, unitOf, type Equipment, type WeightUnit } from '../data/equipment';
 import type { Exercise, WorkoutSet } from '../data/types';
 import { formatLoad, formatWeight } from '../lib/stats';
 import { EquipmentOptions } from './EquipmentOptions';
@@ -16,13 +16,14 @@ export function EquipmentSheet({ exercise, onClose }: { exercise: Exercise; onCl
   const unit = unitFor(exercise);
   const plates = unit === 'ladrillos';
   const sets = useLiveQuery(() => setsForExercise(exercise.id), [exercise.id]) ?? [];
-  const others = sets.filter((s) => isPlates(s) !== plates);
+  // Una serie sin peso no está ni en kilos ni en ladrillos: no hay nada que corregir.
+  const others = isRepsOnly(exercise) ? [] : sets.filter((s) => s.weight > 0 && isPlates(s) !== plates);
   const othersUnit = [...new Set(others.map(unitOf))].join(' y ');
 
   async function choose(equipment: Equipment) {
     await setEquipment(exercise.id, equipment);
     // Con ladrillos queda abierto, por si se quiere poner cuánto pesa cada uno.
-    if (equipment !== 'ladrillos' && !sets.some(isPlates)) onClose();
+    if (equipment === 'sinpeso' || (equipment !== 'ladrillos' && !sets.some(isPlates))) onClose();
   }
 
   return (

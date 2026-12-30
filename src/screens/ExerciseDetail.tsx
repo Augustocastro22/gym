@@ -96,7 +96,9 @@ export function ExerciseDetail({ id }: { id: string }) {
               </span>
               <span className="muted small">
                 {d.sets.length} {d.sets.length === 1 ? 'serie' : 'series'}
-                {d.unit && ` · volumen ${formatWeight(Math.round(d.volume))}${d.unit === 'kg' ? ' kg' : ''}`}
+                {d.unit === 'repeticiones'
+                  ? ` · ${d.volume} ${d.volume === 1 ? 'repetición' : 'repeticiones'}`
+                  : d.unit && ` · volumen ${formatWeight(Math.round(d.volume))}${d.unit === 'kg' ? ' kg' : ''}`}
               </span>
             </li>
           ))}

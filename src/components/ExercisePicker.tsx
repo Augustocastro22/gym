@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createExercise, listExercises, normalizeName, setPhoto } from '../data/db';
 import { otherNames } from '../data/defaults';
-import { equipmentOf, guessEquipment, type Equipment } from '../data/equipment';
+import { MOBILITY, equipmentOf, guessEquipment, type Equipment } from '../data/equipment';
 import { MUSCLE_GROUPS, groupLabel, type Exercise, type MuscleGroup } from '../data/types';
 import { matchExercise } from '../lib/matchExercise';
 import { EquipmentIcon } from './EquipmentIcon';
@@ -34,7 +34,7 @@ export function ExercisePicker({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [newGroup, setNewGroup] = useState<MuscleGroup>(initialGroup ?? groups[0] ?? 'otro');
+  const [chosenGroup, setNewGroup] = useState<MuscleGroup | null>(null); // null: el que se sugiere
   const [newEquipment, setNewEquipment] = useState<Equipment | null>(null); // null: lo que diga el nombre
   const [newPhoto, setNewPhoto] = useState<NewPhoto | null>(null);
   const [creating, setCreating] = useState(false);
@@ -42,6 +42,7 @@ export function ExercisePicker({
 
   const q = normalizeName(query);
   const searching = q.length > 0;
+  const newGroup = chosenGroup ?? (MOBILITY.test(q) ? 'movilidad' : (initialGroup ?? groups[0] ?? 'otro'));
   /** Otro nombre por el que se lo encontró, si no fue por el principal. */
   const foundAs = (e: Exercise) =>
     searching && !normalizeName(e.name).includes(q) ? otherNames(e).find((n) => normalizeName(n).includes(q)) : undefined;

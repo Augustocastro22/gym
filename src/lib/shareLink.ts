@@ -57,9 +57,10 @@ const GROUP_CODE: Record<MuscleGroup, string> = {
   triceps: 't',
   piernas: 'i',
   abdominales: 'a',
+  movilidad: 'm',
   otro: 'o',
 };
-const EQUIPMENT_CODE: Record<Equipment, string> = { mancuernas: 'm', barra: 'b', ladrillos: 'l', discos: 'd' };
+const EQUIPMENT_CODE: Record<Equipment, string> = { mancuernas: 'm', barra: 'b', ladrillos: 'l', discos: 'd', sinpeso: 's' };
 
 const byCode = <T extends string>(codes: Record<T, string>, code: unknown) =>
   (Object.keys(codes) as T[]).find((k) => codes[k] === code);

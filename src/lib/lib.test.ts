@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, formatPastDay, formatRest, formatShort, isLive, weekDates, weekStart } from './dates';
+import { equipmentOf, guessEquipment } from '../data/equipment';
 import { formatWeight, groupByDate, kgEquivalent, summarizeSets, volume, volumeByDay } from './stats';
 import { newId } from './ids';
 import { groupsLabel, sameGroups } from '../data/types';
@@ -152,5 +153,27 @@ describe('nombres de los grupos', () => {
   it('compara sin importar el orden', () => {
     expect(sameGroups(['biceps', 'espalda'], ['espalda', 'biceps'])).toBe(true);
     expect(sameGroups(['biceps'], ['espalda', 'biceps'])).toBe(false);
+  });
+});
+
+describe('ejercicios sin peso', () => {
+  const sets = [
+    { date: '2026-12-28', order: 1, weight: 0, reps: 10 },
+    { date: '2026-12-30', order: 1, weight: 0, reps: 12 },
+    { date: '2026-12-30', order: 2, weight: 0, reps: 10 },
+  ];
+
+  it('muestra y suma solo las repeticiones', () => {
+    expect(summarizeSets(sets.slice(1))).toBe('12 / 10');
+    expect(kgEquivalent(sets.map((s) => ({ ...s, unit: 'lb' as const })))).toBe('');
+    expect(groupByDate(sets)[0]).toMatchObject({ unit: 'repeticiones', volume: 22 });
+  });
+
+  it('los reconoce por el nombre, sin tocar los que trae la app', () => {
+    for (const n of ['Angelito boca arriba', 'Cadera 90/90', 'Rodilla', 'Movilidad de tobillo con barra', 'Plancha con toque'])
+      expect(guessEquipment(n)).toBe('sinpeso');
+    expect(guessEquipment('Plancha con disco')).toBe('discos');
+    expect(guessEquipment('Empuje de cadera con barra')).toBe('barra');
+    expect(equipmentOf({ id: 'seed-plancha', name: 'Plancha', equipment: 'discos' })).toBe('discos');
   });
 });

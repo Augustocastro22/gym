@@ -22,7 +22,7 @@ export interface CatalogEntry extends CatalogExercise {
   aka: string[];
 }
 
-const LIST: Record<Exclude<MuscleGroup, 'otro'>, CatalogExercise[]> = {
+const LIST: Record<Exclude<MuscleGroup, 'movilidad' | 'otro'>, CatalogExercise[]> = {
   pecho: [
     { name: 'Press banca con barra', art: 'bench-press', aka: ['Banco plano', 'Banco plano con barra', 'Pecho plano con barra', 'Press plano con barra', 'Press de banca', 'Press banca plano'] },
     { name: 'Press banca inclinado con barra', art: 'incline-bench-press', aka: ['Banco inclinado con barra', 'Pecho inclinado con barra', 'Press inclinado con barra'] },
