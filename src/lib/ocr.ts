@@ -1,6 +1,7 @@
-// Lee el texto de una foto en el mismo celular (Tesseract). La foto no se sube a ningún lado:
+// Lee el texto de una o varias fotos en el mismo celular (Tesseract). Las fotos se suben a ningún lado:
 // solo se descargan, la primera vez, el lector y el idioma español (unos MB, quedan guardados).
 
+import { cardLine, findCards, looksLikeCards } from './cardPhoto';
 import { cleanImage } from './cleanImage';
 import { isSplitTable } from './routineText';
 
@@ -42,22 +43,66 @@ async function prepare(file: Blob): Promise<{ canvas: HTMLCanvasElement; table: 
   return { canvas, table };
 }
 
-export async function readImageText(file: Blob, onProgress?: OcrProgress): Promise<string> {
+/** El texto de cada foto, en el mismo orden. */
+export async function readImages(files: Blob[], onProgress?: OcrProgress): Promise<string[]> {
   onProgress?.(0, 'Preparando el lector…');
-  const [{ createWorker, PSM }, { canvas, table }] = await Promise.all([import('tesseract.js'), prepare(file)]);
+  const { createWorker, PSM } = await import('tesseract.js');
+  let page = 0;
   const worker = await createWorker('spa', 1, {
-    logger: (m: { status: string; progress: number }) => onProgress?.(m.progress, STATUS[m.status] ?? 'Leyendo…'),
+    logger: (m: { status: string; progress: number }) => {
+      if (m.status !== 'recognizing text' || files.length === 1) onProgress?.(m.progress, STATUS[m.status] ?? 'Leyendo…');
+      else onProgress?.((page + m.progress) / files.length, `Leyendo la foto ${page + 1} de ${files.length}…`);
+    },
   });
-  const read = async (mode: (typeof PSM)[keyof typeof PSM]) => {
-    await worker.setParameters({ tessedit_pageseg_mode: mode });
-    return (await worker.recognize(canvas)).data.text;
-  };
-  try {
+
+  const setMode = (mode: (typeof PSM)[keyof typeof PSM]) => worker.setParameters({ tessedit_pageseg_mode: mode });
+  let cardsBefore = false; // la foto anterior era de tarjetas: lo más probable es que esta también
+
+  /** Captura de una app con tarjetas: un renglón por ejercicio. Vacío si no lo es. */
+  async function readCards(canvas: HTMLCanvasElement): Promise<string> {
+    await setMode(PSM.SINGLE_BLOCK);
+    const { blocks } = (await worker.recognize(canvas, {}, { text: true, blocks: true })).data;
+    const words = (blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words)));
+    const cards = findCards(
+      words.map(({ text, confidence, bbox }) => ({
+        text,
+        confidence,
+        left: bbox.x0,
+        right: bbox.x1,
+        top: bbox.y0,
+        bottom: bbox.y1,
+      })),
+      canvas.width,
+    );
+    const lines: string[] = [];
+    for (const card of cards) lines.push(cardLine(card, (await worker.recognize(canvas, { rectangle: card.box })).data.text));
+    cardsBefore = lines.some(Boolean);
+    return lines.filter(Boolean).join('\n');
+  }
+
+  async function readPage(file: Blob): Promise<string> {
+    const { canvas, table } = await prepare(file);
+    const read = async (mode: (typeof PSM)[keyof typeof PSM]) => {
+      await setMode(mode);
+      return (await worker.recognize(canvas)).data.text;
+    };
     // Por su cuenta el lector separa una tabla en columnas (todos los nombres, después todas las series):
     // ahí se le pide que lea cada renglón de punta a punta.
-    if (table) return await read(PSM.SINGLE_BLOCK);
+    if (table && !cardsBefore) {
+      const text = await read(PSM.SINGLE_BLOCK);
+      return (looksLikeCards(text) && (await readCards(canvas))) || text;
+    }
+    const cards = cardsBefore && (await readCards(canvas));
+    if (cards) return cards;
     const text = await read(PSM.AUTO);
+    if (looksLikeCards(text)) return (await readCards(canvas)) || text;
     return isSplitTable(text) ? await read(PSM.SINGLE_BLOCK) : text;
+  }
+
+  try {
+    const texts: string[] = [];
+    for (; page < files.length; page++) texts.push(await readPage(files[page]));
+    return texts;
   } finally {
     await worker.terminate();
   }

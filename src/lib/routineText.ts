@@ -150,8 +150,10 @@ export function parseLine(line: string): ParsedItem | null {
   const c = a || b ? null : text.match(ONLY_REPS);
   if (a) {
     sets = Number(fixDigits(a[1]));
-    reps = cleanReps(a[2]);
-    name = text.replace(a[0], ' ');
+    // "Plancha 3x30 seg"
+    const unit = text.slice(a.index! + a[0].length).match(/^\s*(segs?|segundos?|mins?|minutos?)\b\.?/i);
+    reps = cleanReps(a[2]) + (unit ? ` ${unit[1].toLowerCase()}` : '');
+    name = text.replace(a[0] + (unit?.[0] ?? ''), ' ');
   } else if (b) {
     sets = Number(fixDigits(b[1]));
     reps = cleanReps(b[2]);
@@ -241,6 +243,31 @@ export function parseRoutineText(text: string): ParsedRoutine[] {
     current.items.push(item);
   }
   return routines.filter((r) => r.items.length > 0);
+}
+
+/**
+ * Junta lo leído de varias fotos. Si son capturas de una misma pantalla que se fue bajando, el final de una se
+ * repite al principio de la otra: queda una sola vez. `separate`: cada foto es un día distinto.
+ */
+export function joinPages(pages: string[], separate = false): string {
+  const read = pages.map((p) => p.split(/\r?\n/).filter((l) => l.trim()));
+  if (separate) return read.map((lines, i) => (lines.some(isHeader) ? lines : [`Día ${i + 1}`, ...lines]).join('\n')).join('\n\n');
+
+  const nameOf = (line: string) => plain(parseLine(line)?.name ?? line).replace(/[^a-z0-9]/g, '');
+  const out: string[] = [];
+  for (const page of read) {
+    const title = page.find(isHeader);
+    const lines = title && nameOf(title) === nameOf(out.filter(isHeader).at(-1) ?? '') ? page.filter((l) => l !== title) : page;
+    let repeated = Math.min(out.length, lines.length);
+    while (repeated > 0 && !lines.slice(0, repeated).every((l, i) => nameOf(l) === nameOf(out[out.length - repeated + i]))) repeated--;
+    // Lo que en una quedó cortado abajo ("Bird dog 3 series") en la otra puede verse entero.
+    for (let i = 0; i < repeated; i++) {
+      const at = out.length - repeated + i;
+      if (!parseLine(out[at])?.reps && parseLine(lines[i])?.reps) out[at] = lines[i];
+    }
+    out.push(...lines.slice(repeated));
+  }
+  return out.join('\n');
 }
 
 /** Primer número de las repeticiones objetivo: "12-10-8" -> 12, "8 a 10" -> 8. */

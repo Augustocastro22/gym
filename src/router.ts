@@ -8,7 +8,7 @@ export type Route =
   | { name: 'exercise'; id: string }
   | { name: 'account' }
   | { name: 'routines'; created: string[] } // recién creadas, para ofrecer compartirlas
-  | { name: 'routine'; id: string } // 'nueva' para crear
+  | { name: 'routine'; id: string; joinId?: string } // 'nueva' para crear; joinId: un día de la rutina a la que se suma
   | { name: 'import' }
   | { name: 'shared'; code: string }; // rutina que mandó otra persona
 
@@ -35,7 +35,7 @@ export function parseHash(hash: string): Route {
     case 'rutinas':
       return { name: 'routines', created: parts[1]?.split(',') ?? [] };
     case 'rutina':
-      return parts[1] ? { name: 'routine', id: parts[1] } : { name: 'routines', created: [] };
+      return parts[1] ? { name: 'routine', id: parts[1], ...(parts[2] ? { joinId: parts[2] } : {}) } : { name: 'routines', created: [] };
     case 'importar':
       return { name: 'import' };
     case 'compartida':

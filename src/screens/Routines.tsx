@@ -1,15 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ShareRoutineButton } from '../components/ShareRoutineButton';
+import { SharePlanButton } from '../components/SharePlanButton';
 import { listExercises, listRoutines } from '../data/db';
-import { groupsLabel } from '../data/types';
+import { daysLabel, groupPlans } from '../data/plans';
 import { go } from '../router';
 
-/** `created`: rutinas recién creadas, para ofrecer compartirlas. */
+/** `created`: días recién creados, para ofrecer compartir su rutina. */
 export function Routines({ created }: { created: string[] }) {
-  const routines = useLiveQuery(listRoutines);
+  const plans = useLiveQuery(async () => groupPlans(await listRoutines()));
   const exercises = useLiveQuery(async () => new Map((await listExercises()).map((e) => [e.id, e])));
 
-  const justCreated = routines?.filter((r) => created.includes(r.id)) ?? [];
+  const justCreated = plans?.filter((p) => p.days.some((d) => created.includes(d.id))) ?? [];
 
   return (
     <div className="screen">
@@ -19,55 +19,56 @@ export function Routines({ created }: { created: string[] }) {
 
       {justCreated.length > 0 && (
         <section className="message stack">
-          <strong>{justCreated.length === 1 ? 'Rutina guardada' : 'Rutinas guardadas'}</strong>
+          <strong>Rutina guardada</strong>
           <span className="muted small">Si querés pasársela a otra persona, mandale un enlace.</span>
-          {justCreated.map((r) => (
-            <ShareRoutineButton key={r.id} routine={r} big />
+          {justCreated.map((p) => (
+            <SharePlanButton key={p.key} plan={p} big />
           ))}
         </section>
       )}
 
       <div className="stack">
         <button className="primary big" onClick={() => go('/importar')}>
-          Cargar desde una foto o texto
+          Cargar desde fotos o un documento
         </button>
         <button className="secondary big" onClick={() => go('/rutina/nueva')}>
           Armar una rutina
         </button>
       </div>
 
-      <section>
+      <section className="stack">
         <h2 className="section-title">Tus rutinas</h2>
-        {routines && routines.length === 0 && (
+        {plans && plans.length === 0 && (
           <p className="muted">
             Todavía no tenés rutinas. Con una rutina, al empezar el entrenamiento ya aparecen los ejercicios con sus
             series y repeticiones.
           </p>
         )}
-        <ul className="list">
-          {routines?.map((r) => {
-            const names = r.items
-              .map((i) => exercises?.get(i.exerciseId)?.name)
-              .filter(Boolean)
-              .slice(0, 3)
-              .join(', ');
-            return (
-              <li key={r.id} className="routine-row">
-                <button className="list-item" onClick={() => go(`/rutina/${r.id}`)}>
-                  <span>
-                    <strong>{r.name}</strong>
-                    <span className="muted small block">
-                      {r.items.length} {r.items.length === 1 ? 'ejercicio' : 'ejercicios'}
-                      {r.groups.length > 0 && ` · ${groupsLabel(r.groups)}`}
+        {plans?.map((p) => (
+          <article key={p.key} className="plan">
+            <header className="plan-head">
+              <h3>Rutina de {daysLabel(p.days.length)}</h3>
+              <SharePlanButton plan={p} />
+            </header>
+            <ul>
+              {p.days.map((d) => (
+                <li key={d.id}>
+                  <button className="plan-day" onClick={() => go(`/rutina/${d.id}`)}>
+                    <strong>{d.name}</strong>
+                    <span className="muted small plan-exercises">
+                      {d.items.length} {d.items.length === 1 ? 'ejercicio' : 'ejercicios'}
+                      {d.items.length > 0 && ' · '}
+                      {d.items.flatMap((i) => exercises?.get(i.exerciseId)?.name ?? []).join(', ')}
                     </span>
-                    {names && <span className="muted small block">{names}{r.items.length > 3 ? '…' : ''}</span>}
-                  </span>
-                </button>
-                <ShareRoutineButton routine={r} />
-              </li>
-            );
-          })}
-        </ul>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button className="link plan-add" onClick={() => go(`/rutina/nueva/${p.days[0].id}`)}>
+              + Agregar un día
+            </button>
+          </article>
+        ))}
       </section>
     </div>
   );

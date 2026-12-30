@@ -16,12 +16,17 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Los músculos del día se pueden cambiar durante el entrenamiento.
   - Al agregar un ejercicio se muestran los de los músculos del día. Los de otros músculos aparecen al buscarlos.
 - Rutinas (decidido el 18/12/2026):
-  - Una rutina guarda ejercicios en orden, cada uno con series × repeticiones objetivo (por ejemplo 4 × 10 o 4 × 12-10-8-6).
+  - Una rutina es el conjunto de sus días (decidido el 30/12/2026). Los que se cargan juntos quedan juntos, y después se le pueden agregar o sacar días. Al empezar un entrenamiento se elige el día.
+  - Cada día guarda ejercicios en orden, cada uno con series × repeticiones objetivo (por ejemplo 4 × 10 o 4 × 12-10-8-6).
   - Se puede armar a mano, pegar el texto (por ejemplo de WhatsApp) o cargar desde una foto, impresa o escrita a mano.
   - La foto se lee en el celular (sin IA ni cuenta, gratis). La primera vez necesita internet para descargar el lector. Con letra a mano puede leer mal: siempre hay una pantalla para revisar y corregir antes de guardar, y los renglones no reconocidos se eligen o se crean a mano.
+  - Se pueden elegir varias fotos a la vez, y sumar más días antes de guardar (30/12/2026). Si las fotos no traen el título del día se juntan en uno, sin repetir lo que se superpone, porque suelen ser capturas de una pantalla larga. Con un toque se separan, una por día.
+  - También se leen capturas de otras apps que muestran cada ejercicio en una tarjeta, y documentos de Word (30/12/2026). Los PDF todavía no: hay que sacarles una captura.
   - También se leen las rutinas en tabla (ejercicio, series, repeticiones y descanso), en foto o pegadas (30/12/2026). Si dos ejercicios comparten la celda de series, valen para los dos. El descanso de cada ejercicio todavía no se guarda.
   - Al empezar el entrenamiento con una rutina, sus ejercicios aparecen cargados con el objetivo. Si la rutina da repeticiones por serie (12-10-8-6), cada serie sugiere la suya. Al completar las series de un ejercicio se abre el siguiente.
 - Compartir una rutina (decidido el 30/12/2026):
+  - Se comparte la rutina entera, con todos sus días, en un solo enlace. Antes de mandarla se puede destildar algún día o sumar otros.
+  - Quien ya tenía algunos de los días guarda solo los que le faltan, en la misma rutina.
   - Cada rutina tiene un botón para mandarla por un enlace (WhatsApp o lo que haya en el celular), también al terminar de crearla.
   - La rutina viaja entera adentro del enlace: no se sube a ningún lado y no hace falta una tabla en la nube. Con 12 ejercicios son unos 420 caracteres.
   - El que lo abre recibe una copia propia: la revisa y se guarda solo si toca el botón. Si después uno de los dos la cambia, la del otro no cambia.

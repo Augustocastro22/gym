@@ -1,7 +1,7 @@
-// Enlace para pasarle una rutina a otra persona. La rutina viaja entera adentro del enlace, comprimida:
+// Enlace para pasarle una rutina a otra persona, con uno o varios días. La rutina viaja entera adentro del enlace, comprimida:
 // no se sube a ningún lado y el que la recibe se queda con una copia propia.
 //
-// Lo que llega en un enlace es de afuera: decodeRoutine() revisa todo antes de devolverlo.
+// Lo que llega en un enlace es de afuera: decodeDays() revisa todo antes de devolverlo.
 
 import type { Equipment } from '../data/equipment';
 import type { MuscleGroup } from '../data/types';
@@ -17,6 +17,7 @@ export interface SharedItem {
   reps: string;
 }
 
+/** Un día de una rutina. */
 export interface SharedRoutine {
   /** Identifica a la rutina entre las copias, para avisar si ya se guardó. */
   key: string;
@@ -27,7 +28,7 @@ export interface SharedRoutine {
 
 export class ShareLinkError extends Error {}
 
-const TOO_LONG = 'La rutina es demasiado larga para compartirla.';
+const TOO_LONG = 'La rutina es demasiado larga para compartirla. Probá con menos días.';
 const BROKEN = 'El enlace está incompleto o roto. Pedile a quien te lo mandó que comparta la rutina de nuevo.';
 const NEWER = 'Este enlace es de una versión más nueva de la app. Cerrá la app, volvé a abrirla y probá otra vez.';
 const OLD_BROWSER = 'Este navegador es muy viejo para abrir el enlace. Actualizá el celular o probá con otro navegador.';
@@ -35,10 +36,14 @@ const OLD_BROWSER = 'Este navegador es muy viejo para abrir el enlace. Actualiz�
 // Primera letra del enlace: cómo está guardado lo que sigue. Un formato nuevo lleva otra letra.
 const COMPRESSED = 'c';
 const PLAIN = 'p'; // si el celular no sabe comprimir
+// Los de arriba traen un solo día, y así los abren también las versiones viejas de la app. Con varios días:
+const DAYS_COMPRESSED = 'd';
+const DAYS_PLAIN = 'e';
 
 const MAX_CODE = 12_000; // caracteres del enlace
 const MAX_BYTES = 40_000; // ya descomprimido
-const MAX_ITEMS = 60;
+const MAX_ITEMS = 60; // por día
+const MAX_DAYS = 14;
 const MAX_NAME = 100;
 const MAX_REPS = 40;
 const MAX_SETS = 99;
@@ -65,10 +70,24 @@ const cleanText = (s: string, max: number) =>
 
 // ---------- Armar ----------
 
-export async function encodeRoutine(r: SharedRoutine): Promise<string> {
-  if (r.items.length === 0) throw new ShareLinkError('La rutina no tiene ejercicios para compartir.');
-  if (r.items.length > MAX_ITEMS) throw new ShareLinkError(TOO_LONG);
-  const data = [
+export async function encodeDays(days: SharedRoutine[]): Promise<string> {
+  if (days.length === 0 || days.some((d) => d.items.length === 0)) {
+    throw new ShareLinkError('La rutina no tiene ejercicios para compartir.');
+  }
+  if (days.length > MAX_DAYS || days.some((d) => d.items.length > MAX_ITEMS)) throw new ShareLinkError(TOO_LONG);
+  const single = days.length === 1;
+  const bytes = new TextEncoder().encode(JSON.stringify(single ? writeRoutine(days[0]) : days.map(writeRoutine)));
+  const code =
+    typeof CompressionStream === 'undefined'
+      ? (single ? PLAIN : DAYS_PLAIN) + toBase64Url(bytes)
+      : (single ? COMPRESSED : DAYS_COMPRESSED) +
+        toBase64Url(await through(bytes, new CompressionStream('deflate'), Infinity));
+  if (code.length > MAX_CODE || bytes.length > MAX_BYTES) throw new ShareLinkError(TOO_LONG);
+  return code;
+}
+
+function writeRoutine(r: SharedRoutine): unknown[] {
+  return [
     r.key,
     cleanText(r.name, MAX_NAME),
     r.groups.map((g) => GROUP_CODE[g]).join(''),
@@ -81,35 +100,32 @@ export async function encodeRoutine(r: SharedRoutine): Promise<string> {
       ...(i.seed ? [i.seed] : []),
     ]),
   ];
-  const bytes = new TextEncoder().encode(JSON.stringify(data));
-  const code =
-    typeof CompressionStream === 'undefined'
-      ? PLAIN + toBase64Url(bytes)
-      : COMPRESSED + toBase64Url(await through(bytes, new CompressionStream('deflate'), Infinity));
-  if (code.length > MAX_CODE || bytes.length > MAX_BYTES) throw new ShareLinkError(TOO_LONG);
-  return code;
 }
 
 // ---------- Leer ----------
 
-/** Devuelve la rutina del enlace, ya revisada, o tira un ShareLinkError con un mensaje para mostrar. */
-export async function decodeRoutine(code: string): Promise<SharedRoutine> {
+/** Devuelve los días de la rutina del enlace, ya revisados, o tira un ShareLinkError con un mensaje para mostrar. */
+export async function decodeDays(code: string): Promise<SharedRoutine[]> {
   const format = code[0];
   if (code.length > MAX_CODE || !/^[A-Za-z0-9_-]{2,}$/.test(code)) throw new ShareLinkError(BROKEN);
-  if (format !== COMPRESSED && format !== PLAIN) throw new ShareLinkError(NEWER);
-  if (format === COMPRESSED && typeof DecompressionStream === 'undefined') throw new ShareLinkError(OLD_BROWSER);
+  const several = format === DAYS_COMPRESSED || format === DAYS_PLAIN;
+  if (!several && format !== COMPRESSED && format !== PLAIN) throw new ShareLinkError(NEWER);
+  const compressed = format === COMPRESSED || format === DAYS_COMPRESSED;
+  if (compressed && typeof DecompressionStream === 'undefined') throw new ShareLinkError(OLD_BROWSER);
   let data: unknown;
   try {
     let bytes = fromBase64Url(code.slice(1));
     // Si al enlace le falta un pedazo o le cambió una letra, acá falla (trae su propio control).
-    if (format === COMPRESSED) bytes = await through(bytes, new DecompressionStream('deflate'), MAX_BYTES);
+    if (compressed) bytes = await through(bytes, new DecompressionStream('deflate'), MAX_BYTES);
     data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw new ShareLinkError(BROKEN);
   }
-  const routine = readRoutine(data);
-  if (!routine) throw new ShareLinkError(BROKEN);
-  return routine;
+  const list = several ? data : [data];
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_DAYS) throw new ShareLinkError(BROKEN);
+  const days = list.map(readRoutine);
+  if (!days.every((d) => d !== null)) throw new ShareLinkError(BROKEN);
+  return days;
 }
 
 function readRoutine(data: unknown): SharedRoutine | null {

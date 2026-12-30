@@ -6,6 +6,7 @@ import { newId, now } from '../lib/ids';
 import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit, type WeightUnit } from './equipment';
 import { betterName, matchExercise } from '../lib/matchExercise';
 import type { SharedItem, SharedRoutine } from '../lib/shareLink';
+import { groupPlans } from './plans';
 import { CATALOG, DEFAULT_COMBOS, otherNames, seedId, type CatalogEntry } from './defaults';
 import {
   LEGACY_DAY_TYPES,
@@ -415,11 +416,40 @@ function cleanDraft(draft: RoutineDraft): RoutineDraft {
   };
 }
 
-export async function createRoutine(draft: RoutineDraft, sharedKey?: string): Promise<Routine> {
-  const count = (await listRoutines()).length;
-  const routine: Routine = { ...base(), ...cleanDraft(draft), order: count, ...(sharedKey ? { sharedKey } : {}) };
+/** `planId`: para que sea un día más de una rutina (ver planIdOf). */
+export async function createRoutine(draft: RoutineDraft, extra: { planId?: string; sharedKey?: string } = {}): Promise<Routine> {
+  const order = Math.max(-1, ...(await listRoutines()).map((r) => r.order)) + 1;
+  const { planId, sharedKey } = extra;
+  const routine: Routine = {
+    ...base(),
+    ...cleanDraft(draft),
+    order,
+    ...(planId ? { planId } : {}),
+    ...(sharedKey ? { sharedKey } : {}),
+  };
   await db.routines.add(routine);
   return routine;
+}
+
+/** Guarda juntos los días de una rutina. */
+export async function createPlan(drafts: RoutineDraft[]): Promise<Routine[]> {
+  return db.transaction('rw', db.routines, async () => {
+    const planId = drafts.length > 1 ? newId() : undefined;
+    const days: Routine[] = [];
+    for (const d of drafts) days.push(await createRoutine(d, { planId }));
+    return days;
+  });
+}
+
+/** El planId de la rutina a la que pertenece ese día, para sumarle otro. Si todavía no tenía, se le pone a todos sus días. */
+export async function planIdOf(dayId: string): Promise<string | undefined> {
+  return db.transaction('rw', db.routines, async () => {
+    const plan = groupPlans(await listRoutines()).find((p) => p.days.some((d) => d.id === dayId));
+    if (!plan) return undefined;
+    const planId = plan.days.find((d) => d.planId)?.planId ?? newId();
+    for (const d of plan.days) if (d.planId !== planId) await db.routines.update(d.id, { planId, updatedAt: now() });
+    return planId;
+  });
 }
 
 export async function updateRoutine(id: string, draft: RoutineDraft): Promise<void> {
@@ -500,7 +530,7 @@ export async function previewShared(shared: SharedRoutine): Promise<SharedPrevie
 }
 
 /** Guarda una copia propia y crea los ejercicios que falten. Si ya estaba igual, devuelve la que hay. */
-export async function saveShared(shared: SharedRoutine): Promise<Routine> {
+export async function saveShared(shared: SharedRoutine, planId?: string): Promise<Routine> {
   return db.transaction('rw', [db.exercises, db.routines], async () => {
     const { exercises, saved, changed } = await previewShared(shared);
     if (saved && !changed) return saved;
@@ -509,7 +539,20 @@ export async function saveShared(shared: SharedRoutine): Promise<Routine> {
       const exercise = exercises[n] ?? (await createExercise(i.name, i.group, i.equipment));
       items.push({ exerciseId: exercise.id, sets: i.sets, reps: i.reps });
     }
-    return createRoutine({ name: shared.name, groups: shared.groups, items }, shared.key);
+    return createRoutine({ name: shared.name, groups: shared.groups, items }, { planId, sharedKey: shared.key });
+  });
+}
+
+/**
+ * Guarda los días de un enlace como una rutina. `joinId`: un día que ya se tenía de esa misma rutina,
+ * para sumarle los que faltan en vez de armar otra.
+ */
+export async function saveSharedDays(days: SharedRoutine[], joinId?: string): Promise<Routine[]> {
+  return db.transaction('rw', [db.exercises, db.routines], async () => {
+    const planId = (joinId && (await planIdOf(joinId))) || (days.length > 1 ? newId() : undefined);
+    const saved: Routine[] = [];
+    for (const d of days) saved.push(await saveShared(d, planId));
+    return saved;
   });
 }
 

@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseHash, sharedPath } from '../router';
 import { peekPendingShare, savePendingShare, takePendingShare } from './pendingShare';
-import { ShareLinkError, decodeRoutine, encodeRoutine, type SharedItem, type SharedRoutine } from './shareLink';
+import { ShareLinkError, decodeDays, encodeDays, type SharedItem, type SharedRoutine } from './shareLink';
+
+const encodeOne = (r: SharedRoutine) => encodeDays([r]);
+const decodeOne = async (code: string) => {
+  const days = await decodeDays(code);
+  expect(days).toHaveLength(1);
+  return days[0];
+};
 
 const item = (name: string, changes: Partial<SharedItem> = {}): SharedItem => ({
   name,
@@ -48,66 +55,96 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('enlace de una rutina', () => {
   it('va y vuelve igual', async () => {
-    expect(await decodeRoutine(await encodeRoutine(routine))).toEqual(routine);
+    expect(await decodeOne(await encodeOne(routine))).toEqual(routine);
   });
 
   it('con 12 ejercicios entra cómodo en un mensaje y no necesita escapes', async () => {
-    const code = await encodeRoutine(routine);
+    const code = await encodeOne(routine);
     expect(code).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(code.length).toBeLessThan(600);
   });
 
   it('pasa por la dirección sin cambiar', async () => {
-    const code = await encodeRoutine(routine);
+    const code = await encodeOne(routine);
     expect(parseHash(`#${sharedPath(code)}`)).toEqual({ name: 'shared', code });
   });
 
   it('anda en un celular que no sabe comprimir', async () => {
     vi.stubGlobal('CompressionStream', undefined);
-    const code = await encodeRoutine(routine);
+    const code = await encodeOne(routine);
     vi.unstubAllGlobals();
     expect(code[0]).toBe('p');
-    expect(await decodeRoutine(code)).toEqual(routine);
+    expect(await decodeOne(code)).toEqual(routine);
   });
 
   it('avisa si el navegador no sabe descomprimir', async () => {
-    const code = await encodeRoutine(routine);
+    const code = await encodeOne(routine);
     vi.stubGlobal('DecompressionStream', undefined);
-    await expect(decodeRoutine(code)).rejects.toThrow(/muy viejo/);
+    await expect(decodeOne(code)).rejects.toThrow(/muy viejo/);
   });
 
   it('no arma enlaces vacíos ni que después no se puedan abrir', async () => {
-    await expect(encodeRoutine({ ...routine, items: [] })).rejects.toThrow(/no tiene ejercicios/);
-    await expect(encodeRoutine({ ...routine, items: Array(61).fill(item('Press')) })).rejects.toThrow(/demasiado larga/);
-    const long = await encodeRoutine({
+    await expect(encodeOne({ ...routine, items: [] })).rejects.toThrow(/no tiene ejercicios/);
+    await expect(encodeOne({ ...routine, items: Array(61).fill(item('Press')) })).rejects.toThrow(/demasiado larga/);
+    const long = await encodeOne({
       ...routine,
       name: 'x'.repeat(500),
       items: [item('y'.repeat(500), { sets: 5000, reps: '9-'.repeat(200) })],
     });
-    const back = await decodeRoutine(long);
+    const back = await decodeOne(long);
     expect(back.name).toHaveLength(100);
     expect(back.items[0].name).toHaveLength(100);
     expect(back.items[0].sets).toBe(99);
   });
 });
 
+describe('enlace con varios días', () => {
+  const days = [1, 2, 3, 4].map((n) => ({ ...routine, key: `a1b2c3d4e5f${n}`, name: `Día ${n}` }));
+
+  it('va y vuelve igual, con o sin compresión, y entra en un mensaje', async () => {
+    const code = await encodeDays(days);
+    expect(await decodeDays(code)).toEqual(days);
+    expect(code.length).toBeLessThan(1500);
+    vi.stubGlobal('CompressionStream', undefined);
+    expect(await decodeDays(await encodeDays(days))).toEqual(days);
+  });
+
+  it('con un solo día sale el enlace de siempre, que las versiones viejas abren', async () => {
+    expect((await encodeDays([routine]))[0]).toBe('c');
+    expect((await encodeDays(days))[0]).toBe('d');
+    expect(await decodeDays(await forged({}))).toMatchObject([{ name: 'Día 1' }]);
+  });
+
+  it('rechaza uno sin días, con demasiados o con un día roto', async () => {
+    const day = ['a1b2c3d4e5f6', 'Día 1', 'p', [okItem]];
+    const several = async (data: unknown) => 'd' + (await forge(data)).slice(1);
+    expect(await decodeDays(await several([day, day]))).toHaveLength(2);
+    for (const bad of [[], Array(15).fill(day), [day, ['x']], day, {}, null]) {
+      await expect(decodeDays(await several(bad)), JSON.stringify(bad)).rejects.toThrow(ShareLinkError);
+    }
+    await expect(encodeDays([])).rejects.toThrow(ShareLinkError);
+    await expect(encodeDays([routine, { ...routine, items: [] }])).rejects.toThrow(ShareLinkError);
+    await expect(encodeDays(Array(15).fill(routine))).rejects.toThrow(ShareLinkError);
+  });
+});
+
 describe('enlaces rotos', () => {
-  const broken = (code: string) => expect(decodeRoutine(code)).rejects.toThrow(/incompleto o roto/);
+  const broken = (code: string) => expect(decodeOne(code)).rejects.toThrow(/incompleto o roto/);
 
   it('cortado en cualquier lugar, con o sin compresión', async () => {
-    const compressed = await encodeRoutine(routine);
+    const compressed = await encodeOne(routine);
     vi.stubGlobal('CompressionStream', undefined);
-    const plain = await encodeRoutine(routine);
+    const plain = await encodeOne(routine);
     vi.unstubAllGlobals();
     for (const code of [compressed, plain]) {
       for (let n = 0; n < code.length - 1; n += 7) {
-        await expect(decodeRoutine(code.slice(0, n))).rejects.toBeInstanceOf(ShareLinkError);
+        await expect(decodeOne(code.slice(0, n))).rejects.toBeInstanceOf(ShareLinkError);
       }
     }
   });
 
   it('con una letra cambiada', async () => {
-    const code = await encodeRoutine(routine);
+    const code = await encodeOne(routine);
     const at = Math.floor(code.length / 2);
     await broken(code.slice(0, at) + (code[at] === 'A' ? 'B' : 'A') + code.slice(at + 1));
   });
@@ -121,7 +158,7 @@ describe('enlaces rotos', () => {
   });
 
   it('de un formato que todavía no existe', async () => {
-    await expect(decodeRoutine('zAAAA')).rejects.toThrow(/versión más nueva/);
+    await expect(decodeOne('zAAAA')).rejects.toThrow(/versión más nueva/);
   });
 
   it('uno chico que se infla muchísimo', async () => {
@@ -147,7 +184,7 @@ describe('enlaces rotos', () => {
   });
 
   it('limpia los textos y tolera un músculo o un equipo que no conoce', async () => {
-    const r = await decodeRoutine(await forged({ 1: ' Día\n\u0000 1 ', 2: 'p?p', 3: [[' Press \n banca ', '?', '?', 0, '10']] }));
+    const r = await decodeOne(await forged({ 1: ' Día\n\u0000 1 ', 2: 'p?p', 3: [[' Press \n banca ', '?', '?', 0, '10']] }));
     expect(r.name).toBe('Día 1');
     expect(r.groups).toEqual(['pecho']);
     expect(r.items).toEqual([{ name: 'Press banca', group: 'otro', sets: null, reps: '10' }]);

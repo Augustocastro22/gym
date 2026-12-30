@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { deleteCombo, listCombos, listRoutines, saveCombo } from '../data/db';
+import { groupPlans } from '../data/plans';
 import { groupsLabel, sameGroups, type MuscleGroup, type Routine } from '../data/types';
 import { formatShort } from '../lib/dates';
 import { GroupChips } from './GroupChips';
@@ -18,7 +19,7 @@ export function StartWorkoutSheet({
   onClose: () => void;
 }) {
   const combos = useLiveQuery(listCombos);
-  const routines = useLiveQuery(listRoutines);
+  const routines = useLiveQuery(async () => groupPlans(await listRoutines()).flatMap((p) => p.days));
   const [groups, setGroups] = useState<MuscleGroup[]>([]);
   const [save, setSave] = useState(false);
   const [editing, setEditing] = useState(false);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../data/defaults';
 import { guessGroup, matchExercise } from './matchExercise';
-import { firstReps, isHeader, parseLine, parseRoutineText } from './routineText';
+import { firstReps, isHeader, parseLine, parseRoutineText, joinPages } from './routineText';
 
 describe('renglones de rutina', () => {
   const cases: [string, string, number | null, string][] = [
@@ -190,5 +190,36 @@ describe('reconocer el ejercicio', () => {
     expect(guessGroup('Press de pecho declinado')).toBe('pecho');
     expect(guessGroup('Elevaciones laterales en polea')).toBe('hombros');
     expect(guessGroup('Algo', 'piernas')).toBe('piernas');
+  });
+});
+
+describe('varias fotos', () => {
+  const names = (pages: string[], separate?: boolean) =>
+    parseRoutineText(joinPages(pages, separate)).map((r) => [r.name, ...r.items.map((i) => `${i.name} ${i.sets}x${i.reps}`)]);
+
+  it('capturas de una pantalla larga: lo que se superpone queda una sola vez', () => {
+    expect(names(['Rodilla 2x10\nPlancha 3x30 seg\nBird dog 3 series', 'Plancha 3x30 seg\nBird dog 3x10-10\nBox squat 4x12'])).toEqual([
+      ['', 'Rodilla 2x10', 'Plancha 3x30 seg', 'Bird dog 3x10-10', 'Box squat 4x12'],
+    ]);
+  });
+
+  it('un ejercicio repetido a propósito no se pierde', () => {
+    expect(names(['Prensa 4x12\nPlancha 3x30', 'Remo 4x10\nPlancha 3x30'])).toEqual([
+      ['', 'Prensa 4x12', 'Plancha 3x30', 'Remo 4x10', 'Plancha 3x30'],
+    ]);
+  });
+
+  it('con el título del día en cada foto, las separa; si es el mismo, las junta', () => {
+    expect(names(['Día 1\nPrensa 4x12', 'Día 1\nRemo 4x10', 'Día 2\nFondos 3x8'])).toEqual([
+      ['Día 1', 'Prensa 4x12', 'Remo 4x10'],
+      ['Día 2', 'Fondos 3x8'],
+    ]);
+  });
+
+  it('sin títulos se puede pedir que cada una sea un día', () => {
+    expect(names(['Prensa 4x12', 'Remo 4x10'], true)).toEqual([
+      ['Día 1', 'Prensa 4x12'],
+      ['Día 2', 'Remo 4x10'],
+    ]);
   });
 });

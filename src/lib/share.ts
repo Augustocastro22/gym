@@ -1,23 +1,30 @@
-// Compartir el enlace de una rutina con el menú del celular o, si no hay, copiarlo.
+// Compartir el enlace de una rutina (uno o varios días) con el menú del celular o, si no hay, copiarlo.
 
 import { routineToShare } from '../data/db';
+import { daysLabel } from '../data/plans';
 import { appUrl, sharedPath } from '../router';
-import { encodeRoutine } from './shareLink';
+import { encodeDays } from './shareLink';
 
 export type ShareResult = 'shared' | 'copied' | 'cancelled';
 
 /** El enlace sale de la dirección en la que se está usando la app, así anda igual en Vercel y en GitHub Pages. */
-export async function routineLink(id: string): Promise<{ name: string; url: string }> {
-  const routine = await routineToShare(id);
-  if (!routine) throw new Error('No se encontró la rutina.');
-  return { name: routine.name, url: `${appUrl()}#${sharedPath(await encodeRoutine(routine))}` };
+export async function routineLink(dayIds: string[]): Promise<{ name: string; text: string; url: string }> {
+  const days = (await Promise.all(dayIds.map(routineToShare))).filter((d) => d !== undefined);
+  if (days.length === 0) throw new Error('No se encontró la rutina.');
+  const empty = days.find((d) => d.items.length === 0);
+  if (empty) throw new Error(`«${empty.name}» no tiene ejercicios para compartir.`);
+  const [name, text] =
+    days.length === 1
+      ? [days[0].name, `Te paso mi rutina «${days[0].name}»:`]
+      : [`Rutina de ${daysLabel(days.length)}`, `Te paso mi rutina de ${daysLabel(days.length)}:`];
+  return { name, text, url: `${appUrl()}#${sharedPath(await encodeDays(days))}` };
 }
 
-export async function shareRoutine(id: string): Promise<ShareResult> {
-  const { name, url } = await routineLink(id);
+export async function shareDays(dayIds: string[]): Promise<ShareResult> {
+  const { name, text, url } = await routineLink(dayIds);
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title: name, text: `Te paso mi rutina «${name}»:`, url });
+      await navigator.share({ title: name, text, url });
       return 'shared';
     } catch (e) {
       if ((e as Error).name === 'AbortError') return 'cancelled'; // cerró el menú

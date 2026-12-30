@@ -18,7 +18,14 @@ import {
   setEquipment,
   updateRoutine,
 } from './db';
-import { decodeRoutine, encodeRoutine, type SharedRoutine } from '../lib/shareLink';
+import { decodeDays, encodeDays, type SharedRoutine } from '../lib/shareLink';
+
+const encodeOne = (r: SharedRoutine) => encodeDays([r]);
+const decodeOne = async (code: string) => {
+  const days = await decodeDays(code);
+  expect(days).toHaveLength(1);
+  return days[0];
+};
 
 async function newPhone() {
   await Promise.all(db.tables.map((t) => t.clear()));
@@ -26,7 +33,7 @@ async function newPhone() {
 }
 
 async function link(id: string): Promise<SharedRoutine> {
-  return decodeRoutine(await encodeRoutine((await routineToShare(id))!));
+  return decodeOne(await encodeOne((await routineToShare(id))!));
 }
 
 const BENCH = 'seed-press-banca-con-barra';

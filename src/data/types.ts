@@ -109,12 +109,13 @@ export interface RoutineItem {
   reps: string; // repeticiones objetivo: "10", "12-10-8-6", "8 a 10"; vacío si no hay
 }
 
-/** Rutina guardada: ejercicios con series × repeticiones objetivo, en orden. */
+/** Un día de una rutina: ejercicios con series × repeticiones objetivo, en orden. */
 export interface Routine extends Base {
   name: string;
   groups: MuscleGroup[];
   items: RoutineItem[];
   order: number;
+  planId?: string; // el mismo en todos los días de una rutina; si falta, usar groupPlans()
   sharedKey?: string; // solo si vino de un enlace: la misma en todas las copias (ver shareKey en db.ts)
 }
 

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { EquipmentIcon } from '../components/EquipmentIcon';
 import { flush, useCloud } from '../data/cloud';
-import { previewShared, saveShared } from '../data/db';
+import { previewShared, saveSharedDays, type SharedPreview } from '../data/db';
 import { equipmentOf, guessEquipment } from '../data/equipment';
+import { daysLabel } from '../data/plans';
 import { groupLabel, groupsLabel } from '../data/types';
-import { decodeRoutine, type SharedItem, type SharedRoutine } from '../lib/shareLink';
+import { decodeDays, type SharedItem, type SharedRoutine } from '../lib/shareLink';
 import { go } from '../router';
 
 const isInstalled = () =>
@@ -17,17 +18,17 @@ function targetText(i: SharedItem): string {
   return i.reps ? `${i.reps} rep.` : '';
 }
 
-/** Rutina que mandó otra persona. Se revisa acá y solo se guarda si se toca el botón. */
+/** Rutina que mandó otra persona, con uno o varios días. Se revisa acá y solo se guarda si se toca el botón. */
 export function SharedRoutineScreen({ code }: { code: string }) {
-  const [shared, setShared] = useState<SharedRoutine | null>(null);
+  const [days, setDays] = useState<SharedRoutine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedIds, setSavedIds] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let current = true;
-    decodeRoutine(code).then(
-      (r) => current && setShared(r),
+    decodeDays(code).then(
+      (d) => current && setDays(d),
       (e: Error) => current && setError(e.message),
     );
     return () => {
@@ -35,14 +36,23 @@ export function SharedRoutineScreen({ code }: { code: string }) {
     };
   }, [code]);
 
-  const preview = useLiveQuery(async () => (shared ? previewShared(shared) : undefined), [shared]);
+  const previews = useLiveQuery(async () => (days ? Promise.all(days.map(previewShared)) : undefined), [days]);
 
-  async function save() {
-    if (!shared || busy) return;
+  if (savedIds) return <Saved ids={savedIds} />;
+
+  const several = !!days && days.length > 1;
+  const missing = days?.filter((_, n) => previews && !previews[n].saved) ?? [];
+  const changed = days?.filter((_, n) => previews?.[n].changed) ?? [];
+  const own = previews?.find((p) => p.saved)?.saved;
+
+  /** Los que faltan se suman a la rutina que ya se tenía. Si además hay cambiados, va todo como otra rutina. */
+  async function save(withChanged: boolean) {
+    if (!days || !previews || busy) return;
     setBusy(true);
     setError(null);
     try {
-      setSavedId((await saveShared(shared)).id);
+      const toSave = days.filter((_, n) => !previews[n].saved || (withChanged && previews[n].changed));
+      setSavedIds((await saveSharedDays(toSave, withChanged ? undefined : own?.id)).map((r) => r.id));
     } catch (e) {
       console.error(e);
       setError('No se pudo guardar la rutina. Probá de nuevo.');
@@ -50,8 +60,6 @@ export function SharedRoutineScreen({ code }: { code: string }) {
       setBusy(false);
     }
   }
-
-  if (savedId) return <Saved id={savedId} />;
 
   return (
     <div className="screen">
@@ -62,68 +70,105 @@ export function SharedRoutineScreen({ code }: { code: string }) {
       </header>
 
       {error && <p className="message error">{error}</p>}
-      {!shared && !error && <p className="muted">Abriendo la rutina…</p>}
+      {!days && !error && <p className="muted">Abriendo la rutina…</p>}
 
-      {shared && preview && (
+      {days && previews && (
         <>
-          <div>
-            <h2 className="shared-name">{shared.name}</h2>
-            <span className="muted">
-              {shared.items.length} {shared.items.length === 1 ? 'ejercicio' : 'ejercicios'}
-              {shared.groups.length > 0 && ` · ${groupsLabel(shared.groups)}`}
-            </span>
-          </div>
-
-          <ol className="routine-items">
-            {shared.items.map((item, n) => {
-              const own = preview.exercises[n];
-              const type = own ? equipmentOf(own) : (item.equipment ?? guessEquipment(item.name));
-              return (
-                <li key={n} className="card">
-                  <div className="shared-item">
-                    <EquipmentIcon type={type} />
+          {several ? (
+            <>
+              <p className="muted">
+                Son {daysLabel(days.length)}. Tocá uno para ver los ejercicios.
+              </p>
+              {days.map((d, n) => (
+                <details key={n} className="card shared-day">
+                  <summary>
                     <span>
-                      <strong>{own?.name ?? item.name}</strong>
-                      {!own && (
-                        <span className="accent small block">Nuevo: se agrega a tus ejercicios ({groupLabel(item.group)})</span>
-                      )}
-                      {own && own.name.toLocaleLowerCase('es') !== item.name.toLocaleLowerCase('es') && (
-                        <span className="muted small block">En la rutina figura como «{item.name}»</span>
+                      <strong>{d.name}</strong>
+                      <span className="muted small block">{summary(d)}</span>
+                      {previews[n].saved && (
+                        <span className="accent small block">
+                          {previews[n].changed ? 'Lo tenés, pero no es igual al del enlace' : 'Ya lo tenés'}
+                        </span>
                       )}
                     </span>
-                    <span className="shared-target">{targetText(item)}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                  </summary>
+                  <Items day={d} preview={previews[n]} />
+                </details>
+              ))}
+            </>
+          ) : (
+            <>
+              <div>
+                <h2 className="shared-name">{days[0].name}</h2>
+                <span className="muted">{summary(days[0])}</span>
+              </div>
+              <Items day={days[0]} preview={previews[0]} />
+            </>
+          )}
 
-          {preview.saved && (
+          {own && missing.length === 0 && (
             <p className="message">
-              {preview.changed
-                ? `Ya tenés guardada esta rutina como «${preview.saved.name}», pero no es igual a la del enlace.`
-                : 'Ya tenés guardada esta rutina.'}
+              {changed.length === 0
+                ? 'Ya tenés guardada esta rutina.'
+                : several
+                  ? 'Ya tenés guardada esta rutina, pero no es igual a la del enlace.'
+                  : `Ya tenés guardada esta rutina como «${own.name}», pero no es igual a la del enlace.`}
             </p>
           )}
-          {preview.saved && (
-            <button className="primary big" onClick={() => go(`/rutina/${preview.saved!.id}`)}>
-              Ver la que tengo
+          {missing.length > 0 ? (
+            <button className="primary big" onClick={() => save(false)} disabled={busy}>
+              {own ? `Guardar ${missing.length === 1 ? 'el día' : `los ${daysLabel(missing.length)}`} que me ${missing.length === 1 ? 'falta' : 'faltan'}` : 'Guardar en mis rutinas'}
             </button>
+          ) : (
+            own && (
+              <button className="primary big" onClick={() => go(several ? '/rutinas' : `/rutina/${own.id}`)}>
+                Ver la que tengo
+              </button>
+            )
           )}
-          {(!preview.saved || preview.changed) && (
-            <button className={`${preview.saved ? 'secondary' : 'primary'} big`} onClick={save} disabled={busy}>
-              {preview.saved ? 'Guardar también esta' : 'Guardar en mis rutinas'}
+          {changed.length > 0 && (
+            <button className="secondary big" onClick={() => save(true)} disabled={busy}>
+              {missing.length > 0 ? 'Guardar también los que cambiaron' : 'Guardar también esta'}
             </button>
           )}
         </>
       )}
 
-      {(shared || error) && (
+      {(days || error) && (
         <button className="link" onClick={() => go('/')}>
-          {error || preview?.saved ? 'Ir al inicio' : 'No guardarla'}
+          {error || (own && missing.length === 0) ? 'Ir al inicio' : 'No guardarla'}
         </button>
       )}
     </div>
+  );
+}
+
+const summary = (d: SharedRoutine) =>
+  `${d.items.length} ${d.items.length === 1 ? 'ejercicio' : 'ejercicios'}${d.groups.length > 0 ? ` · ${groupsLabel(d.groups)}` : ''}`;
+
+function Items({ day, preview }: { day: SharedRoutine; preview: SharedPreview }) {
+  return (
+    <ol className="routine-items">
+      {day.items.map((item, n) => {
+        const own = preview.exercises[n];
+        const type = own ? equipmentOf(own) : (item.equipment ?? guessEquipment(item.name));
+        return (
+          <li key={n} className="card">
+            <div className="shared-item">
+              <EquipmentIcon type={type} />
+              <span>
+                <strong>{own?.name ?? item.name}</strong>
+                {!own && <span className="accent small block">Nuevo: se agrega a tus ejercicios ({groupLabel(item.group)})</span>}
+                {own && own.name.toLocaleLowerCase('es') !== item.name.toLocaleLowerCase('es') && (
+                  <span className="muted small block">En la rutina figura como «{item.name}»</span>
+                )}
+              </span>
+              <span className="shared-target">{targetText(item)}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -131,7 +176,7 @@ export function SharedRoutineScreen({ code }: { code: string }) {
  * En iPhone los enlaces abren el navegador, que tiene los datos aparte de la app de la pantalla de inicio:
  * la rutina llega a la app por la nube. Por eso se sube en el momento y se avisa cuándo se puede cerrar.
  */
-function Saved({ id }: { id: string }) {
+function Saved({ ids }: { ids: string[] }) {
   const cloudOff = useCloud().status === 'off';
   const [uploaded, setUploaded] = useState<boolean | null>(null);
   useEffect(() => {
@@ -145,7 +190,7 @@ function Saved({ id }: { id: string }) {
           <h1>Rutina guardada</h1>
         </div>
       </header>
-      <p>Ya está en tus rutinas. La podés elegir al empezar un entrenamiento.</p>
+      <p>Ya está en tus rutinas. {ids.length > 1 ? 'Al empezar un entrenamiento elegís qué día te toca.' : 'La podés elegir al empezar un entrenamiento.'}</p>
       {!cloudOff && !isInstalled() && (
         <p className="message" role="status">
           {uploaded === null && 'Subiéndola a tu cuenta… No cierres esta página todavía.'}
@@ -158,9 +203,11 @@ function Saved({ id }: { id: string }) {
       <button className="primary big" onClick={() => go('/rutinas')}>
         Ver mis rutinas
       </button>
-      <button className="secondary big" onClick={() => go(`/rutina/${id}`)}>
-        Revisarla o cambiarla
-      </button>
+      {ids.length === 1 && (
+        <button className="secondary big" onClick={() => go(`/rutina/${ids[0]}`)}>
+          Revisarla o cambiarla
+        </button>
+      )}
     </div>
   );
 }

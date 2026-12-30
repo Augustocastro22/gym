@@ -81,7 +81,7 @@ export function App() {
         {route.name === 'exercise' && <ExerciseDetail key={route.id} id={route.id} />}
         {route.name === 'account' && <Account />}
         {route.name === 'routines' && <Routines created={route.created} />}
-        {route.name === 'routine' && <RoutineEdit key={route.id} id={route.id} />}
+        {route.name === 'routine' && <RoutineEdit key={route.id} id={route.id} joinId={route.joinId} />}
         {route.name === 'import' && <ImportRoutine />}
         {route.name === 'shared' && <SharedRoutineScreen key={route.code} code={route.code} />}
       </main>
