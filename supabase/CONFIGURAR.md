@@ -11,16 +11,16 @@ Proyecto **gym** (organización "Gym", plan gratis, São Paulo): https://supabas
 
 ## Quién puede crear una cuenta
 
-El servicio de mail gratis de Supabase solo manda a los emails de los miembros de la organización "Gym". Como hay que confirmar el email, en la práctica nadie más puede crearse una cuenta. Para que entre otra persona: invitarla en Organization → Team, o conectar un servicio de mail propio (Authentication → Emails → SMTP Settings).
+El servicio de mail gratis de Supabase solo manda a los emails de los miembros de la organización "Gym". Como hay que confirmar el email, en la práctica nadie más puede crearse una cuenta con contraseña. Para que entre otra persona, lo más simple es Google (ver abajo). Para que use contraseña: invitarla en Organization → Team, lo que le da acceso al proyecto, o conectar un servicio de mail propio (Authentication → Emails → SMTP Settings).
 
-## Activar "Entrar con Google"
+## Entrar con Google
 
-La app ya está preparada: el botón aparece solo cuando Google queda activado en Supabase.
+Activado el 30/12/2026. El botón de la app aparece solo mientras Google esté activado en Supabase.
 
-1. En https://console.cloud.google.com crear un proyecto y completar la pantalla de consentimiento (tipo **External**).
-2. En **Clients**, crear un cliente OAuth de tipo **Web application** con esta dirección de retorno:
-   `https://yimwlrqmimmlpfpuwxwy.supabase.co/auth/v1/callback`
-3. En Supabase, Authentication → Sign In / Providers → **Google**: activarlo y pegar el *Client ID* y el *Client Secret*. El secreto va solo ahí, nunca en el código.
+- **Google Cloud:** proyecto "Gym app" (`gym-app-519313`), en la cuenta personal del dueño: https://console.cloud.google.com/auth/overview?project=gym-app-519313
+- **Cliente:** "Supabase gym", tipo aplicación web, con esta dirección de retorno: `https://yimwlrqmimmlpfpuwxwy.supabase.co/auth/v1/callback`
+- **Supabase:** Authentication → Sign In / Providers → **Google**, con el *Client ID* y el *Client Secret*. El secreto va solo ahí, nunca en el código.
+- **Quién puede entrar:** está en modo de prueba, así que solo entran los emails cargados en Google Cloud, en **Público → Usuarios de prueba** (hasta 100). Para sumar a alguien, agregar su email ahí.
 
 ## Si la app dice que no puede sincronizar
 
