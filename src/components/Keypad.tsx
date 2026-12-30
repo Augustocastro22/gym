@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { WeightUnit } from '../data/equipment';
 import { formatWeight } from '../lib/stats';
-import { parseNumber } from './Stepper';
+import { bumpValue } from './Stepper';
 
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
@@ -49,7 +49,7 @@ export function Keypad({
   }
   function bump(delta: number) {
     fresh.current = true;
-    onChange(formatWeight(Math.max(0, (parseNumber(value) ?? 0) + delta)));
+    onChange(bumpValue(value, delta));
   }
 
   // Teclado de la compu, para cuando se usa desde ahí.

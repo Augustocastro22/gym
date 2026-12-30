@@ -28,6 +28,7 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Se comparte la rutina entera, con todos sus días, en un solo enlace. Antes de mandarla se puede destildar algún día o sumar otros.
   - Quien ya tenía algunos de los días guarda solo los que le faltan, en la misma rutina.
   - Cada rutina tiene un botón para mandarla por un enlace (WhatsApp o lo que haya en el celular), también al terminar de crearla.
+  - Se manda con un mensaje que dice qué días trae y cuántos ejercicios tiene cada uno, y el enlace al final. También se puede copiar todo junto para pegarlo donde se quiera (30/12/2026).
   - La rutina viaja entera adentro del enlace: no se sube a ningún lado y no hace falta una tabla en la nube. Con 12 ejercicios son unos 420 caracteres.
   - El que lo abre recibe una copia propia: la revisa y se guarda solo si toca el botón. Si después uno de los dos la cambia, la del otro no cambia.
   - Los ejercicios creados a mano viajan con nombre, músculo y equipo. Si el otro ya tiene uno con el mismo nombre, se usa el suyo.
@@ -37,6 +38,8 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - Pantalla de entrenamiento (decidido el 30/12/2026), la misma con rutina o sin ella:
   - Cada ejercicio es una tabla sin recuadros: serie, lo de la última vez, peso, repeticiones y un tilde. Al tildar se guarda la serie y el renglón queda verde; al destildar se borra.
   - Los números ya vienen puestos. Al tocar uno se abre un teclado propio para escribir el valor exacto, sumar o restar, y pasar de kg a lb. El peso nuevo pasa a las series que faltan.
+  - La serie que toca tiene debajo un − y un + para el peso y otro para las repeticiones (30/12/2026). Pasan solos a la siguiente al tildar, y se esconden mientras está abierto el teclado.
+  - Se pueden hacer menos series que las previstas: solo cuentan las tildadas. Un ejercicio que se dejó con menos series no se vuelve a marcar como el que toca; uno salteado entero, sí.
   - Están todos los ejercicios a la vista: se puede tildar en cualquiera. Lo naranja marca la serie que toca.
   - Dos o más ejercicios se pueden intercalar desde los tres puntos: la app lleva de uno al otro y el descanso arranca al completar la vuelta.
   - Al lado del nombre va el dibujo quieto del ejercicio (o la foto propia); al tocarlo se abre en grande.

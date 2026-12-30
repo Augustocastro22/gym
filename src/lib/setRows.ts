@@ -100,6 +100,21 @@ export function groupBlocks(order: string[], supersets: string[][] = []): string
   return blocks;
 }
 
+/**
+ * Qué ejercicio toca después de `from`: el mismo (o los intercalados con él) si le faltan series, y si no
+ * el próximo sin empezar. Uno empezado que se dejó con menos series no se vuelve a ofrecer.
+ */
+export function nextExercise(
+  blocks: string[][],
+  from: string | undefined,
+  count: (id: string) => number,
+  missing: (id: string) => boolean,
+): string | undefined {
+  const at = blocks.findIndex((b) => from !== undefined && b.includes(from));
+  const fresh = (id: string) => count(id) === 0;
+  return blocks[at]?.find(missing) ?? blocks.slice(at + 1).flat().find(fresh) ?? blocks.flat().find(fresh);
+}
+
 /** Al intercalar: a qué ejercicio del grupo le toca, o null si ya se completó la vuelta (y se descansa). */
 export function nextInSuperset(block: string[], current: string, count: (id: string) => number, planned: (id: string) => number): string | null {
   const start = block.indexOf(current);

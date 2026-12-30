@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSet } from '../data/types';
-import { buildRows, groupBlocks, nextInSuperset, previousText } from './setRows';
+import { buildRows, groupBlocks, nextExercise, nextInSuperset, previousText } from './setRows';
 
 const set = (order: number, weight: number, reps: number, more: Partial<WorkoutSet> = {}): WorkoutSet => ({
   id: `s${order}`, createdAt: '', updatedAt: '', deleted: 0, workoutId: 'w', exerciseId: 'e', date: '2026-12-30', order, weight, reps, ...more,
@@ -29,6 +29,31 @@ describe('tabla de series', () => {
     expect(buildRows({ sets: [], last, count: 1, unit: 'ladrillos', drafts: {} })[0].weight).toBe('');
     expect(previousText(last[0], 'kg')).toBe('20 × 10');
     expect(previousText(last[0], 'lb')).toBe('20 kg × 10');
+  });
+});
+
+describe('qué ejercicio toca', () => {
+  const next = (blocks: string[][], from: string | undefined, done: Record<string, number>) =>
+    nextExercise(blocks, from, (x) => done[x] ?? 0, (x) => (done[x] ?? 0) < 4);
+  const blocks = [['a'], ['b'], ['c']];
+
+  it('sigue el mismo hasta completar las series, y después el próximo', () => {
+    expect(next(blocks, undefined, {})).toBe('a');
+    expect(next(blocks, 'a', { a: 2 })).toBe('a');
+    expect(next(blocks, 'a', { a: 4 })).toBe('b');
+  });
+
+  it('no vuelve a uno que se dejó con menos series', () => {
+    expect(next(blocks, 'c', { a: 3, b: 4, c: 4 })).toBeUndefined();
+    expect(next(blocks, 'b', { a: 3, b: 4 })).toBe('c');
+  });
+
+  it('vuelve a uno que se salteó entero', () => {
+    expect(next(blocks, 'c', { a: 4, c: 4 })).toBe('b');
+  });
+
+  it('completa los intercalados antes de seguir', () => {
+    expect(next([['a', 'b'], ['c']], 'b', { a: 3, b: 4 })).toBe('a');
   });
 });
 

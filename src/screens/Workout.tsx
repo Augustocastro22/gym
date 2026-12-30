@@ -10,7 +10,7 @@ import { Sheet } from '../components/Sheet';
 import { getRoutine, getWorkout, listExercises, setsForWorkout, updateWorkout } from '../data/db';
 import { groupsLabel, type Exercise, type RoutineItem, type Workout } from '../data/types';
 import { formatRest, formatShort, isLive } from '../lib/dates';
-import { groupBlocks, nextInSuperset } from '../lib/setRows';
+import { groupBlocks, nextExercise, nextInSuperset } from '../lib/setRows';
 import { useWakeLock } from '../lib/useWakeLock';
 import { back, go } from '../router';
 
@@ -64,7 +64,10 @@ export function WorkoutScreen({ id }: { id: string }) {
   const supersets = workout.supersets ?? [];
   const blocks = groupBlocks(order, supersets);
 
-  const current = focus ?? order.find((x) => countOf(x) < (targets.get(x)?.sets ?? 1)) ?? order[order.length - 1];
+  // Al volver a abrir la app, sigue desde la última serie que se hizo.
+  const latest = sets[sets.length - 1]?.exerciseId;
+  const current =
+    focus ?? nextExercise(blocks, latest, countOf, (x) => countOf(x) < (targets.get(x)?.sets ?? 1)) ?? latest ?? order[order.length - 1];
 
   const total = [...targets.values()].reduce((n, t) => n + (t.sets ?? 0), 0);
   const done = [...targets.values()].reduce((n, t) => n + Math.min(countOf(t.exerciseId), t.sets ?? 0), 0);
@@ -82,9 +85,7 @@ export function WorkoutScreen({ id }: { id: string }) {
       return;
     }
     if (live && restSeconds > 0) setRestEnd(Date.now() + restSeconds * 1000);
-    // Sigue el mismo (o el primero de los intercalados que no terminó); si no queda, el próximo sin terminar.
-    const after = blocks.slice(blocks.indexOf(block) + 1).flat();
-    const next = block.find(missing) ?? after.find(missing) ?? order.find(missing);
+    const next = nextExercise(blocks, exerciseId, counts, missing);
     setFocus(next ?? exerciseId);
     if (next && next !== exerciseId) scrollToExercise(next);
   }

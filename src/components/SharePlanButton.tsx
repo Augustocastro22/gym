@@ -3,10 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { listRoutines } from '../data/db';
 import { daysLabel, type Plan } from '../data/plans';
 import type { Routine } from '../data/types';
-import { shareDays } from '../lib/share';
+import { canShare, copyMessage, routineLink, sendMessage, type ShareMessage, type ShareResult } from '../lib/share';
 import { Sheet } from './Sheet';
 
-const COPIED = 'Enlace copiado: pegalo en WhatsApp';
+const COPIED = 'Copiado: pegalo en WhatsApp';
 
 /** Manda la rutina por un enlace, con todos sus días. Antes se puede sacar alguno. `big` ocupa todo el ancho. */
 export function SharePlanButton({ plan, big = false }: { plan: Plan; big?: boolean }) {
@@ -54,15 +54,28 @@ function ShareSheet({ plan, onClose, onCopied }: { plan: Plan; onClose: () => vo
   // En el orden en que se ven, sin importar en cuál se fueron tildando.
   const ids = [...plan.days, ...others].map((r) => r.id).filter((id) => chosen.has(id));
 
-  async function share() {
+  // Se arma antes de tocar el botón: el iPhone no deja abrir el menú ni copiar si hay que esperar.
+  const [message, setMessage] = useState<ShareMessage | null>(null);
+  const key = ids.join();
+  useEffect(() => {
+    let current = true;
+    setMessage(null);
     setError(null);
-    try {
-      const result = await shareDays(ids);
-      if (result === 'copied') onCopied();
-      else if (result === 'shared') onClose();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    if (key)
+      routineLink(key.split(',')).then(
+        (m) => current && setMessage(m),
+        (e: Error) => current && setError(e.message),
+      );
+    return () => {
+      current = false;
+    };
+  }, [key]);
+
+  async function run(action: (m: ShareMessage) => Promise<ShareResult>) {
+    if (!message) return;
+    const result = await action(message);
+    if (result === 'copied') onCopied();
+    else if (result === 'shared') onClose();
   }
 
   const row = (r: Routine) => (
@@ -98,8 +111,13 @@ function ShareSheet({ plan, onClose, onCopied }: { plan: Plan; onClose: () => vo
         </details>
       )}
       {error && <p className="message error">{error}</p>}
-      <button className="primary big" onClick={share} disabled={ids.length === 0}>
-        {ids.length === 0 ? 'Elegí al menos un día' : `Compartir ${daysLabel(ids.length)}`}
+      {canShare() && (
+        <button className="primary big" onClick={() => run(sendMessage)} disabled={!message}>
+          {ids.length === 0 ? 'Elegí al menos un día' : `Compartir ${daysLabel(ids.length)}`}
+        </button>
+      )}
+      <button className={`${canShare() ? 'secondary' : 'primary'} big`} onClick={() => run(copyMessage)} disabled={!message}>
+        Copiar mensaje con el enlace
       </button>
     </Sheet>
   );

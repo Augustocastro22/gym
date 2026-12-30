@@ -1,4 +1,5 @@
 import type { WeightUnit } from '../data/equipment';
+import { formatWeight } from '../lib/stats';
 
 const WEIGHT_UNITS: WeightUnit[] = ['kg', 'lb'];
 
@@ -67,6 +68,11 @@ export function Stepper({
       </div>
     </div>
   );
+}
+
+/** Suma o resta un paso a lo escrito, sin bajar de `min`. */
+export function bumpValue(value: string, delta: number, min = 0): string {
+  return formatWeight(Math.max(min, (parseNumber(value) ?? 0) + delta));
 }
 
 export function parseNumber(s: string): number | null {

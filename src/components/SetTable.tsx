@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addSet, deleteSet, lastSessionSets, setWeightUnit, updateSet } from '../data/db';
-import { equipmentOf, kgOf, unitFor, unitOf, type WeightUnit } from '../data/equipment';
+import { equipmentOf, kgOf, unitFor, unitOf, type Unit, type WeightUnit } from '../data/equipment';
 import type { Exercise, RoutineItem, Workout, WorkoutSet } from '../data/types';
 import { unlockAudio } from '../lib/alerts';
 import { buildRows, plannedSets, previousText, targetText, type Draft } from '../lib/setRows';
-import { formatKg, formatLoad } from '../lib/stats';
+import { formatKg, formatLoad, formatWeight } from '../lib/stats';
 import { ExerciseThumb } from './ExerciseImage';
 import { Keypad } from './Keypad';
-import { parseNumber } from './Stepper';
+import { bumpValue, parseNumber } from './Stepper';
+
+/** De a cuánto suman y restan los botones. */
+const stepOf = (field: Cell['field'], unit: Unit) => (field === 'reps' || unit === 'ladrillos' ? 1 : unit === 'lb' ? 5 : 2.5);
 
 export interface Cell {
   exerciseId: string;
@@ -80,11 +83,31 @@ export function SetTable({
 
   const open = (row: number, field: Cell['field']) => onCell({ exerciseId: exercise.id, row, field });
 
+  const draft = (row: number, field: Cell['field'], v: string) => setDrafts((d) => ({ ...d, [row]: { ...d[row], [field]: v } }));
+
   function type(v: string) {
     if (!cell) return;
     if (editing?.set) setTyped(v);
-    else setDrafts((d) => ({ ...d, [cell.row]: { ...d[cell.row], [cell.field]: v } }));
+    else draft(cell.row, cell.field, v);
   }
+
+  // El − y el + de la serie que toca, debajo de su renglón.
+  const bumper = (row: number, field: Cell['field']) => {
+    const step = stepOf(field, unit);
+    const bump = (delta: number) => draft(row, field, bumpValue(rows[row][field], delta, field === 'reps' ? 1 : 0));
+    const what = field === 'reps' ? 'repeticiones' : unit === 'ladrillos' ? 'ladrillos' : unit;
+    return (
+      <div className="bumper" role="group" aria-label={field === 'reps' ? 'Repeticiones' : 'Peso'}>
+        <button onClick={() => bump(-step)} aria-label={`Restar ${formatWeight(step)} ${what}`}>
+          −
+        </button>
+        <span aria-hidden="true">{field === 'reps' ? 'reps' : unit}</span>
+        <button onClick={() => bump(step)} aria-label={`Sumar ${formatWeight(step)} ${what}`}>
+          +
+        </button>
+      </div>
+    );
+  };
 
   async function toggle(index: number) {
     const row = rows[index];
@@ -164,22 +187,30 @@ export function SetTable({
         const active = (field: Cell['field']) => (cell?.row === i && cell.field === field ? 'active' : '');
         const shown = (field: Cell['field']) => (active(field) ? value : row[field]) || '–';
         return (
-          <div key={i} className={`set-row ${row.set ? 'done' : ''} ${next ? 'next' : ''}`}>
-            <span className="num">{i + 1}</span>
-            <span className="prev">{row.previous ? previousText(row.previous, unit) : '–'}</span>
-            <button className={`cell ${active('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
-              {shown('weight')}
-              {row.set && unitOf(row.set) !== unit && <small> {unitOf(row.set) === 'ladrillos' ? 'ladr.' : unitOf(row.set)}</small>}
-            </button>
-            <button className={`cell ${active('reps')}`} onClick={() => open(i, 'reps')} aria-label={`Repeticiones de la serie ${i + 1}: ${shown('reps')}`}>
-              {shown('reps')}
-            </button>
-            <button className="tick" onClick={() => toggle(i)} aria-pressed={!!row.set} aria-label={row.set ? `Destildar la serie ${i + 1}` : `Tildar la serie ${i + 1}`}>
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            </button>
-          </div>
+          <Fragment key={i}>
+            <div className={`set-row ${row.set ? 'done' : ''} ${next ? 'next' : ''}`}>
+              <span className="num">{i + 1}</span>
+              <span className="prev">{row.previous ? previousText(row.previous, unit) : '–'}</span>
+              <button className={`cell ${active('weight')}`} onClick={() => open(i, 'weight')} aria-label={`Peso de la serie ${i + 1}: ${shown('weight')}`}>
+                {shown('weight')}
+                {row.set && unitOf(row.set) !== unit && <small> {unitOf(row.set) === 'ladrillos' ? 'ladr.' : unitOf(row.set)}</small>}
+              </button>
+              <button className={`cell ${active('reps')}`} onClick={() => open(i, 'reps')} aria-label={`Repeticiones de la serie ${i + 1}: ${shown('reps')}`}>
+                {shown('reps')}
+              </button>
+              <button className="tick" onClick={() => toggle(i)} aria-pressed={!!row.set} aria-label={row.set ? `Destildar la serie ${i + 1}` : `Tildar la serie ${i + 1}`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </button>
+            </div>
+            {next && !cell && (
+              <div className="bumpers">
+                {bumper(i, 'weight')}
+                {bumper(i, 'reps')}
+              </div>
+            )}
+          </Fragment>
         );
       })}
 
@@ -200,7 +231,7 @@ export function SetTable({
           }
           value={value}
           onChange={type}
-          step={cell.field === 'reps' || cellUnit === 'ladrillos' ? 1 : cellUnit === 'lb' ? 5 : 2.5}
+          step={stepOf(cell.field, cellUnit)}
           decimal={cell.field === 'weight'}
           unit={cell.field === 'weight' && cellUnit !== 'ladrillos' ? cellUnit : undefined}
           onUnitChange={changeUnit}
