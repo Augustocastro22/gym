@@ -12,7 +12,6 @@ export type CloudStatus = 'off' | 'loading' | 'signed-out' | 'syncing' | 'synced
 export interface CloudState {
   status: CloudStatus;
   email?: string;
-  lastSync?: string;
   error?: string;
   /** Primera vez de esta cuenta en este celular: se espera a que baje lo que ya tenía. */
   firstSync?: boolean;
@@ -134,9 +133,8 @@ async function syncAs(id: string): Promise<void> {
   setState({ status: 'syncing', error: undefined });
   try {
     await syncOnce(remote, id);
-    const lastSync = new Date().toISOString();
-    await setMeta('sync:lastSyncAt', lastSync);
-    if (userId === id) setState({ status: 'synced', lastSync });
+    await setMeta('sync:lastSyncAt', new Date().toISOString());
+    if (userId === id) setState({ status: 'synced' });
   } catch (e) {
     if (userId === id) setState({ status: navigator.onLine ? 'error' : 'offline', error: syncError(e) });
   }
@@ -172,7 +170,7 @@ async function enter(user: User): Promise<void> {
   await claimPhone(user.id);
   const lastSync = await getMeta('sync:lastSyncAt');
   if (userId !== user.id) return; // salió mientras tanto
-  setState({ email: user.email, lastSync, status: 'syncing', firstSync: !lastSync });
+  setState({ email: user.email, status: 'syncing', firstSync: !lastSync });
   const wait = new Promise((done) => window.setTimeout(done, FIRST_SYNC_MAX_MS));
   await Promise.race([runSync(), wait]);
   setState({ firstSync: false });
@@ -181,7 +179,7 @@ async function enter(user: User): Promise<void> {
 function leave() {
   userId = null;
   window.clearTimeout(timer);
-  setState({ status: 'signed-out', email: undefined, lastSync: undefined, error: undefined, firstSync: false });
+  setState({ status: 'signed-out', email: undefined, error: undefined, firstSync: false });
 }
 
 /** Se llama una vez al abrir la app. */
