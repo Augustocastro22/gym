@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ command }) => ({
-  // En GitHub Pages la app vive en /gym/; en desarrollo, en la raíz.
-  base: command === 'build' ? '/gym/' : '/',
+  // En GitHub Pages la app vive en /gym/; en Vercel (que define VERCEL=1) y en desarrollo, en la raíz.
+  base: command === 'build' && !process.env.VERCEL ? '/gym/' : '/',
   plugins: [
     react(),
     VitePWA({

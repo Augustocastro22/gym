@@ -41,7 +41,7 @@ export function App() {
             Avance
           </button>
           <button className={route.name === 'backup' ? 'active' : ''} onClick={() => go('/copia')}>
-            Copia
+            Datos
           </button>
         </nav>
       )}

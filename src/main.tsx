@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
+import { initCloud } from './data/cloud';
 import { ensureDefaults } from './data/db';
 import './styles.css';
 
@@ -12,7 +13,10 @@ registerSW({ immediate: true });
 navigator.storage?.persist?.();
 
 // La primera vez carga los ejercicios típicos y las combinaciones de siempre.
-ensureDefaults().catch((e) => console.error('No se pudieron cargar los ejercicios iniciales', e));
+// Después se conecta con la nube, si hay una cuenta abierta en este celular.
+ensureDefaults()
+  .catch((e) => console.error('No se pudieron cargar los ejercicios iniciales', e))
+  .finally(initCloud);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

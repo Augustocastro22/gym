@@ -1,5 +1,5 @@
-// Única parte de la app que lee y guarda datos. Hoy guarda en el celular (IndexedDB);
-// para pasar a la nube se cambia este archivo y el resto de la app sigue igual.
+// Única parte de la app que lee y guarda datos, en el celular (IndexedDB).
+// La nube (sync.ts y cloud.ts) sube y baja estos mismos registros, sin que el resto de la app se entere.
 
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
@@ -61,6 +61,41 @@ class GymDB extends Dexie {
 }
 
 export const db = new GymDB();
+
+/** Tablas que se copian y se sincronizan con la nube (meta queda solo en el celular). */
+export const SYNCED_KINDS = ['exercises', 'workouts', 'sets', 'weekGoals', 'combos', 'routines'] as const;
+export type Kind = (typeof SYNCED_KINDS)[number];
+
+export function syncedTable(kind: Kind): Table<Base, string> {
+  return db[kind] as unknown as Table<Base, string>;
+}
+
+/**
+ * Suma registros que vienen de afuera (copia o nube). Nada se pisa con algo más viejo:
+ * de cada registro queda la versión modificada más recientemente.
+ */
+export async function mergeRecords(batches: [Kind, Base[]][]): Promise<ImportResult> {
+  const result: ImportResult = { added: 0, updated: 0, unchanged: 0 };
+  await db.transaction('rw', SYNCED_KINDS.map(syncedTable), async () => {
+    for (const [kind, records] of batches) {
+      const table = syncedTable(kind);
+      for (const incoming of records) {
+        if (!incoming || typeof incoming.id !== 'string' || typeof incoming.updatedAt !== 'string') continue;
+        const current = await table.get(incoming.id);
+        if (!current) {
+          await table.add(incoming);
+          result.added++;
+        } else if (incoming.updatedAt > current.updatedAt) {
+          await table.put(incoming);
+          result.updated++;
+        } else {
+          result.unchanged++;
+        }
+      }
+    }
+  });
+  return result;
+}
 
 function base(): Base {
   const t = now();
@@ -310,7 +345,8 @@ export async function trainedDates(from: string, to: string): Promise<Set<string
 
 export async function getWeekGoal(weekStart: string): Promise<WeekGoal | undefined> {
   const list = await db.weekGoals.where('weekStart').equals(weekStart).filter(alive).toArray();
-  return list[0];
+  // Si se cargó en dos celulares antes de sincronizar, vale la última.
+  return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
 }
 
 export async function setWeekGoal(weekStart: string, days: number): Promise<void> {
@@ -360,39 +396,13 @@ function readBackup(x: unknown): Backup | null {
   return null;
 }
 
-/**
- * Suma una copia a lo que ya hay. Nada se pisa con algo más viejo: de cada registro
- * queda la versión modificada más recientemente.
- */
+/** Suma una copia a lo que ya hay, con las mismas reglas que la nube. */
 export async function importBackup(data: unknown): Promise<ImportResult> {
   const backup = readBackup(data);
   if (!backup) throw new Error('El archivo no es una copia de esta app');
-  const result: ImportResult = { added: 0, updated: 0, unchanged: 0 };
-  const pairs: [Table<Base, string>, Base[]][] = [
-    [db.exercises as unknown as Table<Base, string>, backup.exercises],
-    [db.workouts as unknown as Table<Base, string>, backup.workouts],
-    [db.sets as unknown as Table<Base, string>, backup.sets],
-    [db.weekGoals as unknown as Table<Base, string>, backup.weekGoals],
-    [db.combos as unknown as Table<Base, string>, backup.combos],
-    [db.routines as unknown as Table<Base, string>, backup.routines],
-  ];
-  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.weekGoals, db.combos, db.routines], async () => {
-    for (const [table, records] of pairs) {
-      for (const incoming of records) {
-        if (!incoming || typeof incoming.id !== 'string') continue;
-        const current = await table.get(incoming.id);
-        if (!current) {
-          await table.add(incoming);
-          result.added++;
-        } else if (incoming.updatedAt > current.updatedAt) {
-          await table.put(incoming);
-          result.updated++;
-        } else {
-          result.unchanged++;
-        }
-      }
-    }
-  });
+  const result = await mergeRecords(SYNCED_KINDS.map((kind) => [kind, backup[kind] as Base[]]));
+  // Lo que vino en la copia puede ser más viejo que lo último subido: la próxima vez se sube todo.
+  await db.meta.delete('sync:pushedUpTo');
   return result;
 }
 

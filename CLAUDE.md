@@ -8,7 +8,7 @@
 
 Primera versión armada (17/12/2026): meta semanal, carga serie por serie, avance por ejercicio (historial y gráfico de volumen) y copia de seguridad.
 
-Publicada en https://augustocastro22.github.io/gym/ (GitHub Pages, repositorio público `Augustocastro22/gym`). Cada push a `main` corre las pruebas y publica (`.github/workflows/deploy.yml`). La app compila con base `/gym/`; en desarrollo usa `/`.
+Publicada en https://augustocastro22.github.io/gym/ (GitHub Pages, repositorio público `Augustocastro22/gym`). Cada push a `main` corre las pruebas y publica (`.github/workflows/deploy.yml`). La app compila con base `/gym/`; en desarrollo y en Vercel (variable `VERCEL`) usa `/`.
 
 El usuario guarda datos reales en su celular para esa dirección: no cambiar la dirección, el nombre de la base (`gym-tracker`) ni su esquema sin una migración de Dexie (`this.version(2)...`).
 
@@ -21,6 +21,12 @@ El usuario guarda datos reales en su celular para esa dirección: no cambiar la 
 - Esquema de la base: versión 3 (v2: los entrenamientos tienen `groups` en vez de `dayType`; v3: tabla `routines`). Copias de seguridad versión 3; `importBackup` acepta 1, 2 y 3. Cualquier cambio de esquema va en una versión nueva de Dexie con su `upgrade` y una prueba en `src/data/migration.test.ts`.
 - Rutinas desde texto: `src/lib/routineText.ts` (lee renglones como "Press banca 4x10" y títulos de día) y `src/lib/matchExercise.ts` (reconoce el ejercicio aunque esté abreviado o mal leído). Tienen muchas pruebas en `routineText.test.ts`: sumar un caso por cada renglón real que se lea mal.
 - Lectura de fotos: `src/lib/ocr.ts` con Tesseract.js, cargado solo al usarlo. El lector y el idioma español se descargan de jsDelivr la primera vez.
+- Nube con Supabase (18/12/2026). La app sigue guardando primero en el celular; la nube se suma por encima:
+  - `src/data/sync.ts`: sube lo cambiado y baja lo nuevo; gana el `updatedAt` más reciente. Se prueba con una nube de mentira en `sync.test.ts`.
+  - `src/data/cloud.ts`: cliente de Supabase, entrar con código por email, sincronización automática (al abrir, al volver la conexión y 3 s después de cada cambio, con hooks de Dexie).
+  - `src/data/cloudConfig.ts`: dirección y clave pública. Vacías = solo celular. Nunca la clave secreta.
+  - `supabase/schema.sql`: tabla `records` (un registro del celular por fila, en `data`), permisos por usuario y la función `push_records`. Pasos para el usuario en `supabase/CONFIGURAR.md`.
+  - Una tabla nueva de Dexie que deba ir a la nube se suma a `SYNCED_KINDS` en `db.ts` y al `check` de `kind` en `schema.sql`.
 - Pantallas en `src/screens/`, piezas reutilizables en `src/components/`, cálculos sin pantalla en `src/lib/`.
 - Navegación por hash (`#/entreno/<id>`) en `src/router.ts`, para que funcione el botón "atrás" del celular.
 

@@ -47,6 +47,15 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - La app se publica en GitHub Pages, en https://augustocastro22.github.io/gym/, desde el repositorio público Augustocastro22/gym. Cada cambio que se sube a `main` se publica solo (decidido el 17/12/2026).
   - Los datos quedan guardados para esa dirección. Si algún día cambia, hay que pasar el historial con una copia de seguridad.
 
+- Nube (decidido el 18/12/2026):
+  - Se usa Supabase, en un proyecto nuevo solo para esta app (plan gratis).
+  - Se pensó entrar con un código por email, sin contraseña, porque el celular es iPhone y con la app agregada a la pantalla de inicio el inicio con Google abre Safari aparte y puede no volver bien. Pero el plan gratis de Supabase no deja cambiar el mail (solo manda un link) sin conectar un servicio de mail propio: queda por decidir (ver abajo).
+  - Proyecto creado el 18/12/2026: organización "Gym" (plan gratis), proyecto "gym", región São Paulo, dirección https://yimwlrqmimmlpfpuwxwy.supabase.co. Ya tiene la tabla y los permisos de `supabase/schema.sql`. Falta conectar la app (clave pública) y probarla.
+  - Los datos se siguen guardando primero en el celular: la app funciona igual sin conexión o sin entrar a la cuenta. La nube se sincroniza sola al abrir la app, al volver la conexión y después de cada cambio.
+  - Si el mismo registro cambió en dos lados, queda el cambio más reciente.
+  - Al entrar por primera vez se sube todo lo que ya está en el celular.
+  - El plan gratis de Supabase pausa el proyecto después de una semana sin uso. Los datos no se pierden: se reactiva desde supabase.com y, mientras tanto, la app sigue andando en el celular.
+
 ## Reglas para poder pasar a la nube sin rehacer todo
 
 - Cada registro (ejercicio, entrenamiento, serie) tiene un identificador único generado en el celular, no un número correlativo. Así no choca con lo que haya en la nube.
@@ -76,6 +85,4 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-Para cuando la primera versión esté andando:
-
-1. **Servicio de nube:** Firebase, Supabase u otro. Es lo próximo (pedido el 18/12/2026): hace falta elegir el servicio y crear la cuenta.
+1. **Cómo entrar a la nube** (pausado el 18/12/2026 para seguir con la app): email y contraseña (el iPhone la guarda en el llavero), código por email conectando un servicio de mail gratis como Resend, o pegar en la app el link que llega por mail.

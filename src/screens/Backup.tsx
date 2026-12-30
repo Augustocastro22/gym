@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { CloudCard } from '../components/CloudCard';
+import { useCloud } from '../data/cloud';
 import { exportBackup, getMeta, importBackup, setMeta } from '../data/db';
 import { toLocalDate, formatShort, today } from '../lib/dates';
 
@@ -7,6 +9,7 @@ export function BackupScreen() {
   const lastBackup = useLiveQuery(() => getMeta('lastBackupAt').then((v) => v ?? null));
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const inCloud = Boolean(useCloud().email);
 
   async function save() {
     setMessage(null);
@@ -54,13 +57,17 @@ export function BackupScreen() {
   return (
     <div className="screen">
       <header className="top">
-        <h1>Copia de seguridad</h1>
+        <h1>Tus datos</h1>
       </header>
 
+      <CloudCard />
+
+      <h2 className="section-title">Copia de seguridad</h2>
       <section className="card">
         <p>
-          Tus datos se guardan solo en este celular. Si lo cambiás o se borran los datos del navegador, los recuperás
-          con una copia.
+          {inCloud
+            ? 'Tus datos ya están en la nube. La copia es un respaldo extra, en un archivo.'
+            : 'Tus datos se guardan solo en este celular. Si lo cambiás o se borran los datos del navegador, los recuperás con una copia.'}
         </p>
         <p className="muted small">
           {lastBackup ? `Última copia: ${formatShort(toLocalDate(new Date(lastBackup)))}` : 'Todavía no hiciste ninguna copia.'}
