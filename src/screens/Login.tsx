@@ -4,7 +4,7 @@ import { signIn, signInWithGoogle, signUp, useCloud } from '../data/cloud';
 const MIN_PASSWORD = 8;
 
 /** Lo primero que se ve si no hay una cuenta abierta en este celular. */
-export function Login() {
+export function Login({ sharedRoutine = false }: { sharedRoutine?: boolean }) {
   const google = useCloud().google !== false;
   const [creating, setCreating] = useState(false);
   const [email, setEmail] = useState(() => localStorage.getItem('gym-last-email') ?? '');
@@ -44,6 +44,9 @@ export function Login() {
     <main>
       <div className="screen login">
         <h1>Gym</h1>
+        {sharedRoutine && (
+          <p className="message">Te compartieron una rutina. Entrá con tu usuario y la vas a ver.</p>
+        )}
         {confirmSentTo ? (
           <p className="message">
             Te mandamos un mail a <strong>{confirmSentTo}</strong>. Tocá el link para confirmar tu cuenta (si no llega,

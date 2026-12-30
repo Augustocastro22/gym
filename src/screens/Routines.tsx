@@ -1,17 +1,31 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { ShareRoutineButton } from '../components/ShareRoutineButton';
 import { listExercises, listRoutines } from '../data/db';
 import { groupsLabel } from '../data/types';
 import { go } from '../router';
 
-export function Routines() {
+/** `created`: rutinas recién creadas, para ofrecer compartirlas. */
+export function Routines({ created }: { created: string[] }) {
   const routines = useLiveQuery(listRoutines);
   const exercises = useLiveQuery(async () => new Map((await listExercises()).map((e) => [e.id, e])));
+
+  const justCreated = routines?.filter((r) => created.includes(r.id)) ?? [];
 
   return (
     <div className="screen">
       <header className="top">
         <h1>Rutinas</h1>
       </header>
+
+      {justCreated.length > 0 && (
+        <section className="message stack">
+          <strong>{justCreated.length === 1 ? 'Rutina guardada' : 'Rutinas guardadas'}</strong>
+          <span className="muted small">Si querés pasársela a otra persona, mandale un enlace.</span>
+          {justCreated.map((r) => (
+            <ShareRoutineButton key={r.id} routine={r} big />
+          ))}
+        </section>
+      )}
 
       <div className="stack">
         <button className="primary big" onClick={() => go('/importar')}>
@@ -38,7 +52,7 @@ export function Routines() {
               .slice(0, 3)
               .join(', ');
             return (
-              <li key={r.id}>
+              <li key={r.id} className="routine-row">
                 <button className="list-item" onClick={() => go(`/rutina/${r.id}`)}>
                   <span>
                     <strong>{r.name}</strong>
@@ -49,6 +63,7 @@ export function Routines() {
                     {names && <span className="muted small block">{names}{r.items.length > 3 ? '…' : ''}</span>}
                   </span>
                 </button>
+                <ShareRoutineButton routine={r} />
               </li>
             );
           })}

@@ -20,6 +20,14 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Se puede armar a mano, pegar el texto (por ejemplo de WhatsApp) o cargar desde una foto, impresa o escrita a mano.
   - La foto se lee en el celular (sin IA ni cuenta, gratis). La primera vez necesita internet para descargar el lector. Con letra a mano puede leer mal: siempre hay una pantalla para revisar y corregir antes de guardar, y los renglones no reconocidos se eligen o se crean a mano.
   - Al empezar el entrenamiento con una rutina, sus ejercicios aparecen cargados con el objetivo. Si la rutina da repeticiones por serie (12-10-8-6), cada serie sugiere la suya. Al completar las series de un ejercicio se abre el siguiente.
+- Compartir una rutina (decidido el 30/12/2026):
+  - Cada rutina tiene un botón para mandarla por un enlace (WhatsApp o lo que haya en el celular), también al terminar de crearla.
+  - La rutina viaja entera adentro del enlace: no se sube a ningún lado y no hace falta una tabla en la nube. Con 12 ejercicios son unos 420 caracteres.
+  - El que lo abre recibe una copia propia: la revisa y se guarda solo si toca el botón. Si después uno de los dos la cambia, la del otro no cambia.
+  - Los ejercicios creados a mano viajan con nombre, músculo y equipo. Si el otro ya tiene uno con el mismo nombre, se usa el suyo.
+  - Si ya la tenía guardada, avisa en vez de duplicarla. Si la suya cambió, puede guardar también la del enlace.
+  - Si no tiene la cuenta abierta, primero entra y después ve la rutina (se la espera hasta un día).
+  - En iPhone el enlace abre el navegador y no la app de la pantalla de inicio. Hay que entrar ahí con el mismo usuario y guardarla: llega sola a la app por la nube.
 - Se puede editar una serie ya cargada tocándola (decidido el 18/12/2026).
 - Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie (60 s, 90 s, 2 o 3 min, se elige en el entrenamiento) y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
 - La app trae cargados unos 55 ejercicios típicos con los nombres que se usan en el gimnasio (press banca, curl alternado, vuelos laterales, etc.), solo de los que llevan peso. En Avance aparecen solo los que ya se hicieron (decidido el 17/12/2026).

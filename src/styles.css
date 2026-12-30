@@ -776,3 +776,57 @@ details.card summary {
   border-color: var(--accent);
   background: var(--surface-2);
 }
+
+/* Compartir rutinas */
+.routine-row {
+  display: flex;
+  gap: 8px;
+}
+.routine-row .list-item {
+  flex: 1;
+  min-width: 0;
+}
+.share-button {
+  flex: none;
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.share-icon {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.secondary.with-icon {
+  justify-content: center;
+}
+.shared-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.shared-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shared-item > .shared-target {
+  flex: 0 1 auto;
+  max-width: 45%;
+  text-align: right;
+  font-weight: 600;
+}
+.shared-name {
+  overflow-wrap: anywhere;
+}

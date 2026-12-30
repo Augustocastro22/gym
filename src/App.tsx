@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { useRoute, go } from './router';
+import { useEffect, useState } from 'react';
+import { useRoute, go, sharedPath } from './router';
+import { peekPendingShare, savePendingShare, takePendingShare } from './lib/pendingShare';
 import { Home } from './screens/Home';
 import { WorkoutScreen } from './screens/Workout';
 import { Exercises } from './screens/Exercises';
@@ -10,9 +11,10 @@ import { useCloud } from './data/cloud';
 import { Routines } from './screens/Routines';
 import { RoutineEdit } from './screens/RoutineEdit';
 import { ImportRoutine } from './screens/ImportRoutine';
+import { SharedRoutineScreen } from './screens/SharedRoutine';
 
 // Pantallas con su propio botón para guardar o terminar: sin barra inferior.
-const FULL_SCREEN = new Set(['workout', 'routine', 'import']);
+const FULL_SCREEN = new Set(['workout', 'routine', 'import', 'shared']);
 
 export function App() {
   const route = useRoute();
@@ -22,6 +24,18 @@ export function App() {
     // Si el link venció, Supabase vuelve con un error: ahí no hay nada confirmado.
     () => /[?&]confirmado=/.test(window.location.search) && !/error=/.test(window.location.href),
   );
+
+  // Si se abrió un enlace con una rutina sin la cuenta abierta, espera y se muestra al entrar
+  // (la vuelta de Google pierde el hash de la dirección).
+  const sharedCode = route.name === 'shared' ? route.code : null;
+  const signedOut = cloud.status === 'signed-out';
+  const ready = !confirmed && !signedOut && cloud.status !== 'loading' && !cloud.firstSync;
+  useEffect(() => {
+    if (signedOut && sharedCode) savePendingShare(sharedCode);
+    if (!ready) return;
+    const pending = takePendingShare();
+    if (pending && sharedCode === null) window.location.replace(`#${sharedPath(pending)}`);
+  }, [signedOut, ready, sharedCode]);
 
   if (confirmed) {
     return (
@@ -44,7 +58,7 @@ export function App() {
   }
 
   // Cada persona entra con su usuario. Con la cuenta ya abierta en el celular, anda también sin internet.
-  if (cloud.status === 'signed-out') return <Login />;
+  if (signedOut) return <Login sharedRoutine={sharedCode !== null || peekPendingShare() !== null} />;
   if (cloud.status === 'loading' || cloud.firstSync) {
     return (
       <main>
@@ -66,9 +80,10 @@ export function App() {
         {route.name === 'exercises' && <Exercises />}
         {route.name === 'exercise' && <ExerciseDetail key={route.id} id={route.id} />}
         {route.name === 'account' && <Account />}
-        {route.name === 'routines' && <Routines />}
+        {route.name === 'routines' && <Routines created={route.created} />}
         {route.name === 'routine' && <RoutineEdit key={route.id} id={route.id} />}
         {route.name === 'import' && <ImportRoutine />}
+        {route.name === 'shared' && <SharedRoutineScreen key={route.code} code={route.code} />}
       </main>
       {!FULL_SCREEN.has(route.name) && (
         <nav className="tabbar">

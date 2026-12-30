@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { appUrl } from '../router';
 import { SUPABASE_KEY, SUPABASE_URL } from './cloudConfig';
 import { SYNCED_KINDS, getMeta, setMeta, syncedTable, type Kind } from './db';
 import { applyingRemote, claimPhone, syncOnce, type PulledRow, type Remote } from './sync';
@@ -220,16 +221,16 @@ export function initCloud(): void {
 
 // ---------- Entrar y salir ----------
 
-/** Dirección de esta app (GitHub Pages, Vercel o desarrollo). Tiene que estar permitida en Supabase. */
-const appUrl = () => new URL(import.meta.env.BASE_URL, window.location.origin).href;
-
 export async function signIn(email: string, password: string): Promise<void> {
   if (!client) throw new Error('La nube no está configurada.');
   const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
   if (error) throw new Error(authError(error));
 }
 
-/** Crea la cuenta. Devuelve true si falta confirmar el email antes de entrar. */
+/**
+ * Crea la cuenta. Devuelve true si falta confirmar el email antes de entrar.
+ * La dirección a la que vuelve (appUrl) tiene que estar permitida en Supabase, igual que con Google.
+ */
 export async function signUp(email: string, password: string): Promise<boolean> {
   if (!client) throw new Error('La nube no está configurada.');
   const { data, error } = await client.auth.signUp({

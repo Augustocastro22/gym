@@ -105,6 +105,7 @@ export interface Routine extends Base {
   groups: MuscleGroup[];
   items: RoutineItem[];
   order: number;
+  sharedKey?: string; // solo si vino de un enlace: la misma en todas las copias (ver shareKey en db.ts)
 }
 
 /** Versión 1: los entrenamientos tenían un tipo de día fijo en vez de grupos. */

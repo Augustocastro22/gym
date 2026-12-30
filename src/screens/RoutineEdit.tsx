@@ -42,8 +42,11 @@ export function RoutineEdit({ id }: { id: string }) {
     if (!draft) return;
     setSaving(true);
     const data = toRoutineDraft(draft);
-    if (isNew) await createRoutine(data);
-    else await updateRoutine(id, data);
+    if (isNew) {
+      const created = await createRoutine(data);
+      return go(`/rutinas/${created.id}`); // ahí se ofrece compartirla
+    }
+    await updateRoutine(id, data);
     go('/rutinas');
   }
 

@@ -4,6 +4,7 @@
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
 import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit } from './equipment';
+import type { SharedItem, SharedRoutine } from '../lib/shareLink';
 import { DEFAULT_COMBOS, DEFAULT_EXERCISES, seedId } from './defaults';
 import {
   LEGACY_DAY_TYPES,
@@ -223,9 +224,9 @@ function cleanDraft(draft: RoutineDraft): RoutineDraft {
   };
 }
 
-export async function createRoutine(draft: RoutineDraft): Promise<Routine> {
+export async function createRoutine(draft: RoutineDraft, sharedKey?: string): Promise<Routine> {
   const count = (await listRoutines()).length;
-  const routine: Routine = { ...base(), ...cleanDraft(draft), order: count };
+  const routine: Routine = { ...base(), ...cleanDraft(draft), order: count, ...(sharedKey ? { sharedKey } : {}) };
   await db.routines.add(routine);
   return routine;
 }
@@ -236,6 +237,84 @@ export async function updateRoutine(id: string, draft: RoutineDraft): Promise<vo
 
 export async function deleteRoutine(id: string): Promise<void> {
   await db.routines.update(id, { deleted: 1, updatedAt: now() });
+}
+
+// ---------- Rutinas compartidas por enlace ----------
+
+/** La misma en la rutina original y en todas sus copias. */
+function shareKey(r: Routine): string {
+  return r.sharedKey ?? r.id.replace(/-/g, '').slice(0, 12);
+}
+
+/** Lo que viaja en el enlace. Los ejercicios van con nombre, músculo y equipo: el otro celular puede no tenerlos. */
+export async function routineToShare(id: string): Promise<SharedRoutine | undefined> {
+  const routine = await getRoutine(id);
+  if (!routine || routine.deleted) return undefined;
+  const exercises = new Map((await listExercises()).map((e) => [e.id, e]));
+  const items = routine.items.flatMap((i): SharedItem[] => {
+    const e = exercises.get(i.exerciseId);
+    if (!e) return [];
+    const renamed = e.id.startsWith('seed-') && e.id !== seedId(e.name);
+    return [
+      {
+        name: e.name,
+        group: e.group,
+        equipment: equipmentOf(e),
+        ...(renamed ? { seed: e.id } : {}),
+        sets: i.sets,
+        reps: i.reps,
+      },
+    ];
+  });
+  return { key: shareKey(routine), name: routine.name, groups: routine.groups, items };
+}
+
+/** El ejercicio propio que corresponde: el del mismo nombre o, si cambió de nombre en algún celular, el original. */
+function findShared(item: SharedItem, own: Exercise[]): Exercise | undefined {
+  const name = normalize(item.name);
+  const seed = item.seed ?? seedId(item.name);
+  return own.find((e) => normalize(e.name) === name) ?? own.find((e) => e.id === seed);
+}
+
+export interface SharedPreview {
+  /** Ejercicio propio de cada renglón, en orden. Sin ejercicio: se crea al guardar. */
+  exercises: (Exercise | undefined)[];
+  /** La misma rutina, si ya está guardada. */
+  saved?: Routine;
+  /** Está guardada pero cambió: acá o en el celular de quien la mandó. */
+  changed: boolean;
+}
+
+/** Compara la rutina del enlace con lo que hay en el celular, sin guardar nada. */
+export async function previewShared(shared: SharedRoutine): Promise<SharedPreview> {
+  const own = await listExercises();
+  const exercises = shared.items.map((i) => findShared(i, own));
+  const same = (r: Routine) =>
+    normalize(r.name) === normalize(shared.name) &&
+    sameGroups(r.groups, shared.groups) &&
+    r.items.length === shared.items.length &&
+    r.items.every((i, n) => {
+      const s = shared.items[n];
+      return i.exerciseId === exercises[n]?.id && i.sets === s.sets && i.reps === s.reps;
+    });
+  const routines = await listRoutines();
+  const identical = routines.find(same);
+  const saved = identical ?? routines.find((r) => shareKey(r) === shared.key);
+  return { exercises, saved, changed: !!saved && !identical };
+}
+
+/** Guarda una copia propia y crea los ejercicios que falten. Si ya estaba igual, devuelve la que hay. */
+export async function saveShared(shared: SharedRoutine): Promise<Routine> {
+  return db.transaction('rw', [db.exercises, db.routines], async () => {
+    const { exercises, saved, changed } = await previewShared(shared);
+    if (saved && !changed) return saved;
+    const items: RoutineItem[] = [];
+    for (const [n, i] of shared.items.entries()) {
+      const exercise = exercises[n] ?? (await createExercise(i.name, i.group, i.equipment));
+      items.push({ exerciseId: exercise.id, sets: i.sets, reps: i.reps });
+    }
+    return createRoutine({ name: shared.name, groups: shared.groups, items }, shared.key);
+  });
 }
 
 /** Guarda la combinación si no existe ya una con los mismos músculos. */

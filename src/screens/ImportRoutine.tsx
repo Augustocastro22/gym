@@ -72,8 +72,9 @@ export function ImportRoutine() {
   async function saveAll() {
     if (step.name !== 'review') return;
     const toSave = step.drafts.map(toRoutineDraft).filter((d) => d.items.length > 0);
-    for (const d of toSave) await createRoutine(d);
-    go('/rutinas');
+    const ids: string[] = [];
+    for (const d of toSave) ids.push((await createRoutine(d)).id);
+    go(`/rutinas/${ids.join(',')}`); // ahí se ofrece compartirlas
   }
 
   return (
