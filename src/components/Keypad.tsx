@@ -16,6 +16,7 @@ export function Keypad({
   value,
   onChange,
   step,
+  bumpBy = bumpValue,
   decimal,
   unit,
   onUnitChange,
@@ -29,6 +30,7 @@ export function Keypad({
   value: string;
   onChange: (v: string) => void;
   step: number;
+  bumpBy?: (value: string, delta: number) => string; // si no alcanza con sumar el paso
   decimal: boolean;
   unit?: WeightUnit;
   onUnitChange?: (u: WeightUnit) => void;
@@ -54,7 +56,7 @@ export function Keypad({
   }
   function bump(delta: number) {
     fresh.current = true;
-    onChange(bumpValue(value, delta));
+    onChange(bumpBy(value, delta));
   }
 
   // Teclado de la compu, para cuando se usa desde ahí.

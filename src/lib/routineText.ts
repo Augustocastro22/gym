@@ -79,6 +79,13 @@ const COLUMNS = /^(.*?[A-Za-zÀ-ÿ].*?)\s+([1-9]|10)\s+(?:(?:\2|[^\d\s])\s+(?=[1
 // La "l" suelta es un resto de la línea vertical.
 const NAME_AND_REPS = /^(.*?[A-Za-zÀ-ÿ]{3}.*?)(?:\s+[AEa+lI!])?\s+(\d{1,8}(?:\s?[-/,]\s?\d{1,8})*)(\s*(?:minutos?|min|segundos?|seg)\b)?(?![\dA-Za-zÀ-ÿ])/;
 
+// La unidad pegada al número: "3x30 seg", "1 min". Si después dice que es el descanso, no cuenta.
+const TIME_UNIT = /^\s*(segs?|segundos?|s|mins?|minutos?)\b\.?(?!\s*(?:de\s+)?(?:descanso|pausa))/i;
+// "3x1:30"
+const CLOCK_REST = /^:[0-5]\d(?!\d)/;
+// Solo el tiempo: "Plancha 1 minuto", "Bici 10 min".
+const ONLY_TIME = /^(.*?[A-Za-zÀ-ÿ]{3}.*?)\s+(\d{1,3}(?:\s*[-/]\s*\d{1,3})*)\s*(segs?|segundos?|mins?|minutos?)\.?$/i;
+
 /**
  * Guiones que la foto perdió o leyó como un número: "1515-12-12" -> "15-15-12-12", "15-195-12" -> "15-15-12".
  * Lo segundo solo si al sacar una cifra queda igual que el de al lado: nadie hace 195 repeticiones.
@@ -136,12 +143,24 @@ function cleanName(s: string): string {
 export function parseLine(line: string): ParsedItem | null {
   const raw = line.trim();
   // Viñetas y numeración: "- ", "• ", "1. ", "2) "
-  const text = raw.replace(/^[\s\-–—•·*>]+/, '').replace(/^\d{1,2}\s*[.)]\s+/, '');
+  // Y la unidad de tiempo separada del número: "3x30seg" -> "3x30 seg".
+  const text = raw
+    .replace(/^[\s\-–—•·*>]+/, '')
+    .replace(/^\d{1,2}\s*[.)]\s+/, '')
+    .replace(/(\d)(segs?|segundos?|s|mins?|minutos?)(?![A-Za-zÀ-ÿ0-9])/gi, '$1 $2');
   if ((text.match(/[A-Za-zÀ-ÿ]/g) ?? []).length < 3) return null;
 
   let sets: number | null = null;
   let reps = '';
   let name = text;
+  /** Lo que sigue al número, si dice que es un tiempo: " seg" o ":30". */
+  const timeAfter = (m: RegExpMatchArray) => {
+    const after = text.slice(m.index! + m[0].length);
+    const rest = after.match(CLOCK_REST)?.[0];
+    if (rest) return { text: rest, reps: rest };
+    const unit = after.match(TIME_UNIT);
+    return unit ? { text: unit[0], reps: ` ${unit[1].toLowerCase()}` } : { text: '', reps: '' };
+  };
 
   // "Doble serrucho 30* 4 10": es un ángulo (30°) mal leído, no 30 series.
   const x = text.match(SETS_X_REPS);
@@ -151,22 +170,30 @@ export function parseLine(line: string): ParsedItem | null {
   if (a) {
     sets = Number(fixDigits(a[1]));
     // "Plancha 3x30 seg"
-    const unit = text.slice(a.index! + a[0].length).match(/^\s*(segs?|segundos?|mins?|minutos?)\b\.?/i);
-    reps = cleanReps(a[2]) + (unit ? ` ${unit[1].toLowerCase()}` : '');
-    name = text.replace(a[0] + (unit?.[0] ?? ''), ' ');
+    const time = timeAfter(a);
+    reps = cleanReps(a[2]) + time.reps;
+    name = text.replace(a[0] + time.text, ' ');
   } else if (b) {
     sets = Number(fixDigits(b[1]));
-    reps = cleanReps(b[2]);
-    name = text.replace(b[0], ' ');
+    const time = b[2] ? timeAfter(b) : { text: '', reps: '' };
+    reps = cleanReps(b[2]) + time.reps;
+    name = text.replace(b[0] + time.text, ' ');
   } else if (c) {
-    reps = cleanReps(c[1] ?? c[2]);
-    name = text.replace(c[0], ' ');
+    const time = c[1] ? timeAfter(c) : { text: '', reps: '' };
+    reps = cleanReps(c[1] ?? c[2]) + time.reps;
+    name = text.replace(c[0] + time.text, ' ');
   } else {
     const t = text.match(COLUMNS);
     if (t) {
       name = t[1];
       sets = Number(t[2]);
-      reps = fixDashes(cleanReps(t[3]));
+      reps = fixDashes(cleanReps(t[3])) + timeAfter(t).reps;
+    } else {
+      const time = /descans|pausa/i.test(text) ? null : text.match(ONLY_TIME);
+      if (time) {
+        name = time[1];
+        reps = `${cleanReps(time[2])} ${time[3].toLowerCase()}`;
+      }
     }
   }
 
@@ -235,7 +262,7 @@ export function parseRoutineText(text: string): ParsedRoutine[] {
     }
     let item = parseLine(line);
     if (!item) continue;
-    if (table && item.sets === null && !item.reps) item = parseIncompleteRow(line, current?.items.at(-1)) ?? item;
+    if (table && item.sets === null && (!item.reps || ONLY_TIME.test(line))) item = parseIncompleteRow(line, current?.items.at(-1)) ?? item;
     if (!current) {
       current = { name: '', groups: [], items: [] };
       routines.push(current);

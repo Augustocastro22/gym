@@ -3,7 +3,20 @@
 
 import Dexie, { type Table } from 'dexie';
 import { newId, now } from '../lib/ids';
-import { equipmentOf, guessEquipment, unitFor, unitOf, type Equipment, type Unit, type WeightUnit } from './equipment';
+import {
+  choosesLoad,
+  equipmentOf,
+  guessEquipment,
+  loadFor,
+  loadOf,
+  unitFor,
+  unitOf,
+  type Equipment,
+  type Load,
+  type Unit,
+  type WeightUnit,
+} from './equipment';
+import { isTimed, timeGoal, withTimeUnit } from '../lib/duration';
 import { betterName, matchExercise } from '../lib/matchExercise';
 import type { SharedItem, SharedRoutine } from '../lib/shareLink';
 import { groupPlans } from './plans';
@@ -144,12 +157,17 @@ const normalize = (s: string) =>
     .replace(/\s+/g, ' ');
 
 /** Crea el ejercicio, o devuelve el que ya existe con el mismo nombre (sin importar mayúsculas ni tildes). */
-export async function createExercise(name: string, group: MuscleGroup, equipment?: Equipment): Promise<Exercise> {
+export async function createExercise(
+  name: string,
+  group: MuscleGroup,
+  equipment?: Equipment,
+  measure?: Exercise['measure'],
+): Promise<Exercise> {
   const clean = name.trim().replace(/\s+/g, ' ');
   if (!clean) throw new Error('El ejercicio necesita un nombre');
   const existing = (await listExercises()).find((e) => normalize(e.name) === normalize(clean));
   if (existing) return existing;
-  const exercise: Exercise = { ...base(), name: clean, group, equipment: equipment ?? guessEquipment(clean) };
+  const exercise: Exercise = { ...base(), name: clean, group, equipment: equipment ?? guessEquipment(clean), ...(measure ? { measure } : {}) };
   await db.exercises.add(exercise);
   return exercise;
 }
@@ -158,10 +176,16 @@ export async function renameExercise(id: string, name: string): Promise<void> {
   const clean = name.trim().replace(/\s+/g, ' ');
   const exercise = await db.exercises.get(id);
   if (!clean || !exercise) return;
-  // Con qué se hace no cambia por cambiarle el nombre.
+  // Con qué se hace y qué se cuenta no cambia por cambiarle el nombre.
   // El nombre viejo queda como otro nombre, para que se siga encontrando.
   const aliases = withAliases(exercise.aliases, [exercise.name], clean);
-  await db.exercises.update(id, { name: clean, aliases, equipment: equipmentOf(exercise), updatedAt: now() });
+  await db.exercises.update(id, {
+    name: clean,
+    aliases,
+    equipment: equipmentOf(exercise),
+    ...(isTimed(exercise) ? { measure: 'tiempo' as const } : {}),
+    updatedAt: now(),
+  });
 }
 
 /** Suma otros nombres sin repetir, y sin el que ya es el principal. */
@@ -229,6 +253,10 @@ export async function mergeExercises(fromId: string, intoId: string): Promise<vo
       aliases: withAliases(into.aliases, [from.name, ...(from.aliases ?? [])], into.name),
       ...(from.photoId && !into.photoId ? { photoId: from.photoId } : {}),
       ...(from.plateWeight && !into.plateWeight ? { plateWeight: from.plateWeight, plateUnit: from.plateUnit } : {}),
+      ...(from.barWeight && !into.barWeight ? { barWeight: from.barWeight, barUnit: from.barUnit } : {}),
+      ...(from.stack && !into.stack ? { stack: from.stack } : {}),
+      ...(from.load && !into.load ? { load: from.load } : {}),
+      ...(from.measure && !into.measure ? { measure: from.measure } : {}),
       updatedAt: t,
     });
     await db.exercises.update(fromId, { deleted: 1, mergedInto: intoId, photoId: undefined, updatedAt: t });
@@ -330,6 +358,11 @@ export async function setEquipment(id: string, equipment: Equipment): Promise<vo
   await db.exercises.update(id, { equipment, updatedAt: now() });
 }
 
+/** Contar repeticiones o tiempo en las próximas series. Lo ya cargado no cambia: ver convertTimed(). */
+export async function setMeasure(id: string, measure: NonNullable<Exercise['measure']>): Promise<void> {
+  await db.exercises.update(id, { measure, updatedAt: now() });
+}
+
 /** Kilos o libras para las próximas series del ejercicio. Lo ya cargado no cambia. */
 export async function setWeightUnit(id: string, weightUnit: WeightUnit): Promise<void> {
   await db.exercises.update(id, { weightUnit, updatedAt: now() });
@@ -341,6 +374,26 @@ export async function setPlate(id: string, weight: number | null, unit: WeightUn
   await db.exercises.update(id, {
     plateWeight: known ? weight : undefined,
     plateUnit: known ? unit : undefined,
+    updatedAt: now(),
+  });
+}
+
+/** En un ejercicio de ladrillos, anotar la cantidad o el peso en las próximas series. Lo ya cargado no cambia: ver convertSets(). */
+export async function setStack(id: string, stack: NonNullable<Exercise['stack']>): Promise<void> {
+  await db.exercises.update(id, { stack, updatedAt: now() });
+}
+
+/** Anotar un lado o el total en las próximas series. Lo ya cargado no cambia: ver convertLoad(). */
+export async function setLoad(id: string, load: Load): Promise<void> {
+  await db.exercises.update(id, { load, updatedAt: now() });
+}
+
+/** Cuánto pesa la barra (o la máquina vacía), para las próximas series (null: no se sabe). Lo ya cargado no cambia. */
+export async function setBar(id: string, weight: number | null, unit: WeightUnit): Promise<void> {
+  const known = weight !== null && weight > 0;
+  await db.exercises.update(id, {
+    barWeight: known ? weight : undefined,
+    barUnit: known ? unit : undefined,
     updatedAt: now(),
   });
 }
@@ -375,7 +428,7 @@ export async function startWorkout(date: string, groups: MuscleGroup[], routineI
   return workout;
 }
 
-export async function updateWorkout(id: string, changes: Partial<Pick<Workout, 'groups' | 'note' | 'supersets'>>): Promise<void> {
+export async function updateWorkout(id: string, changes: Partial<Pick<Workout, 'groups' | 'note' | 'supersets' | 'swaps' | 'skipped' | 'removedRows'>>): Promise<void> {
   const clean = changes.groups ? { ...changes, groups: sortGroups(changes.groups) } : changes;
   await db.workouts.update(id, { ...clean, updatedAt: now() });
 }
@@ -483,7 +536,8 @@ export async function routineToShare(id: string): Promise<SharedRoutine | undefi
         equipment: equipmentOf(e),
         ...(renamed ? { seed: e.id } : {}),
         sets: i.sets,
-        reps: i.reps,
+        // Con la unidad, el otro celular sabe que es por tiempo aunque el ejercicio sea nuevo ahí.
+        reps: (isTimed(e, { target: i }) && timeGoal(e, i.reps)) || i.reps,
       },
     ];
   });
@@ -521,7 +575,9 @@ export async function previewShared(shared: SharedRoutine): Promise<SharedPrevie
     r.items.length === shared.items.length &&
     r.items.every((i, n) => {
       const s = shared.items[n];
-      return i.exerciseId === exercises[n]?.id && i.sets === s.sets && i.reps === s.reps;
+      const own = exercises[n];
+      if (!own || i.exerciseId !== own.id || i.sets !== s.sets) return false;
+      return i.reps === s.reps || (isTimed(own, { target: i }) && withTimeUnit(i.reps) === withTimeUnit(s.reps));
     });
   const routines = await listRoutines();
   const identical = routines.find(same);
@@ -645,6 +701,7 @@ export async function lastSessionSets(exerciseId: string, beforeDate: string): P
 /**
  * Guarda una serie. `order` es su renglón en la tabla (1, 2, 3…); sin él va después de la última.
  * Si ese renglón ya tiene una serie (dos toques seguidos), no se guarda otra.
+ * Con `timed`, `reps` son segundos.
  */
 export async function addSet(
   workout: Workout,
@@ -652,6 +709,7 @@ export async function addSet(
   weight: number,
   reps: number,
   order?: number,
+  timed = false,
 ): Promise<WorkoutSet> {
   return db.transaction('rw', [db.sets, db.exercises], async () => {
     const sameExercise = (await setsForWorkout(workout.id)).filter((s) => s.exerciseId === exerciseId);
@@ -668,7 +726,9 @@ export async function addSet(
       weight,
       unit,
       reps,
+      ...(timed ? { timed: 1 as const } : {}),
       ...(unit === 'ladrillos' ? plateOf(exercise) : {}),
+      ...(exercise && choosesLoad(exercise) ? loadFields(exercise, loadFor(exercise)) : {}),
     };
     await db.sets.add(set);
     return set;
@@ -685,6 +745,38 @@ function plateOf(exercise?: Exercise): Pick<WorkoutSet, 'plateWeight' | 'plateUn
   return { plateWeight: exercise.plateWeight, plateUnit: exercise.plateUnit ?? 'kg' };
 }
 
+/** Lo que guarda una serie con barra o discos: cómo se anotó y, si fue un lado, cuánto pesa la barra. */
+function loadFields(e: Exercise, load: Load): Pick<WorkoutSet, 'load' | 'barWeight' | 'barUnit'> {
+  if (load === 'total' || !e.barWeight) return { load };
+  return { load, barWeight: e.barWeight, barUnit: e.barUnit ?? 'kg' };
+}
+
+/** Corrige series que se anotaron por lado y eran el total, o al revés, sin tocar los números. */
+export async function convertLoad(exerciseId: string, load: Load): Promise<void> {
+  const t = now();
+  await db.transaction('rw', [db.sets, db.exercises], async () => {
+    const exercise = await db.exercises.get(exerciseId);
+    if (!exercise) return;
+    const fields = { barWeight: undefined, barUnit: undefined, ...loadFields(exercise, load) };
+    for (const s of await setsForExercise(exerciseId)) {
+      if (loadOf(s, exercise) !== load) await db.sets.update(s.id, { ...fields, updatedAt: t });
+    }
+  });
+}
+
+/** Pone el peso de la barra en las series por lado que no lo tienen o, con `all`, en todas las que son por lado. */
+export async function applyBar(exerciseId: string, all = false): Promise<void> {
+  const t = now();
+  await db.transaction('rw', [db.sets, db.exercises], async () => {
+    const exercise = await db.exercises.get(exerciseId);
+    if (!exercise?.barWeight) return;
+    for (const s of await setsForExercise(exerciseId)) {
+      if (loadOf(s, exercise) !== 'lado' || (s.barWeight && !all)) continue;
+      await db.sets.update(s.id, { ...loadFields(exercise, 'lado'), updatedAt: t });
+    }
+  });
+}
+
 /**
  * Corrige series que se anotaron como peso y eran ladrillos, o al revés, sin tocar los números.
  * Kilos y libras no se mezclan acá: las dos son peso y se corrigen editando la serie.
@@ -697,6 +789,16 @@ export async function convertSets(exerciseId: string, unit: Unit): Promise<void>
       if ((unitOf(s) === 'ladrillos') !== (unit === 'ladrillos')) {
         await db.sets.update(s.id, { unit, ...plate, updatedAt: t });
       }
+    }
+  });
+}
+
+/** Corrige series que se anotaron como repeticiones y eran segundos, o al revés, sin tocar los números. */
+export async function convertTimed(exerciseId: string, timed: boolean): Promise<void> {
+  const t = now();
+  await db.transaction('rw', db.sets, async () => {
+    for (const s of await setsForExercise(exerciseId)) {
+      if (!!s.timed !== timed) await db.sets.update(s.id, { timed: timed ? 1 : undefined, updatedAt: t });
     }
   });
 }

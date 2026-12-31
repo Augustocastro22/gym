@@ -1,16 +1,18 @@
 // Cálculos sobre las series: volumen, resumen en texto e historial por día.
 
-import { kgOf, unitOf, type Unit, type WeightUnit } from '../data/equipment';
+import { barKg, kgOf, unitOf, type Unit, type Weighed } from '../data/equipment';
+import { clock } from './duration';
 
-export interface SetLike {
+/** Las de un ejercicio con barra o discos, ya pasadas por withLoads(). */
+export interface SetLike extends Weighed {
   date: string;
   order: number;
-  weight: number;
-  unit?: Unit;
-  plateWeight?: number;
-  plateUnit?: WeightUnit;
-  reps: number;
+  reps: number; // segundos, si es por tiempo
+  timed?: 1;
 }
+
+/** Lo que se hizo en una serie: "10" repeticiones o "0:30". */
+export const formatCount = (s: { reps: number; timed?: 1 }) => (s.timed ? clock(s.reps) : String(s.reps));
 
 /** Suma de peso × repeticiones, con los números tal cual se anotaron. */
 export function volume(sets: Pick<SetLike, 'weight' | 'reps'>[]): number {
@@ -31,41 +33,45 @@ export function formatLoad(weight: number, unit: Unit): string {
   return `${formatWeight(weight)} ${unit === 'ladrillos' && weight === 1 ? 'ladrillo' : unit}`;
 }
 
-/** Series en las que se anotaron solo las repeticiones. */
-const noWeight = (sets: { weight: number }[]) => sets.length > 0 && sets.every((s) => s.weight === 0);
+/** Series en las que se anotaron solo las repeticiones. La barra sola (0 por lado) sí es peso. */
+const noWeight = (sets: Weighed[]) => sets.length > 0 && sets.every((s) => s.weight === 0 && barKg(s) === 0);
 const totalReps = (sets: { reps: number }[]) => sets.reduce((t, s) => t + s.reps, 0);
 
-/** La unidad de todas las series, o null si hay mezcladas. */
-function commonUnit(sets: { unit?: Unit }[]): Unit | null {
-  const unit = unitOf(sets[0]);
-  return sets.every((s) => unitOf(s) === unit) ? unit : null;
+const side = (s: Weighed) => (s.load === 'lado' && unitOf(s) !== 'ladrillos' ? ' por lado' : '');
+const loadText = (s: Weighed) => formatLoad(s.weight, unitOf(s)) + side(s);
+
+/** "kg", "kg por lado": la de todas las series, o null si hay mezcladas. */
+function commonUnit(sets: Weighed[]): string | null {
+  const [unit, ...others] = new Set(sets.map((s) => unitOf(s) + side(s)));
+  return others.length === 0 ? unit : null;
 }
 
 /**
  * Resumen de las series de un ejercicio en un día.
  * Mismo peso en todas: "40 kg × 10 / 10 / 8 / 6".
+ * Si se anotó un lado: "20 kg por lado × 10 / 10".
  * Pesos distintos: "40×10 / 40×10 / 35×8 kg". Igual con ladrillos.
- * Sin peso: "10 / 10".
+ * Sin peso: "10 / 10". Por tiempo: "0:30 / 0:45".
  */
-export function summarizeSets(sets: Pick<SetLike, 'weight' | 'unit' | 'reps' | 'order'>[]): string {
+export function summarizeSets(sets: Omit<SetLike, 'date'>[]): string {
   if (sets.length === 0) return '';
   const sorted = [...sets].sort((a, b) => a.order - b.order);
-  if (noWeight(sorted)) return sorted.map((s) => s.reps).join(' / ');
+  if (noWeight(sorted)) return sorted.map(formatCount).join(' / ');
   const unit = commonUnit(sorted);
-  if (!unit) return sorted.map((s) => `${formatLoad(s.weight, unitOf(s))} × ${s.reps}`).join(' / ');
+  if (!unit) return sorted.map((s) => `${loadText(s)} × ${formatCount(s)}`).join(' / ');
   const sameWeight = sorted.every((s) => s.weight === sorted[0].weight);
   if (sameWeight) {
-    return `${formatLoad(sorted[0].weight, unit)} × ${sorted.map((s) => s.reps).join(' / ')}`;
+    return `${loadText(sorted[0])} × ${sorted.map(formatCount).join(' / ')}`;
   }
-  return `${sorted.map((s) => `${formatWeight(s.weight)}×${s.reps}`).join(' / ')} ${unit}`;
+  return `${sorted.map((s) => `${formatWeight(s.weight)}×${formatCount(s)}`).join(' / ')} ${unit}`;
 }
 
 /**
- * A cuántos kilos equivalen series anotadas en libras o en ladrillos: "40,8 kg", "36,3 a 40,8 kg".
+ * A cuántos kilos equivalen series anotadas en libras, en ladrillos o por lado: "40,8 kg", "36,3 a 40,8 kg".
  * Vacío si ya están en kilos o si no se sabe cuánto pesa cada ladrillo.
  */
-export function kgEquivalent(sets: Pick<SetLike, 'weight' | 'unit' | 'plateWeight' | 'plateUnit'>[]): string {
-  if (noWeight(sets) || sets.every((s) => unitOf(s) === 'kg')) return '';
+export function kgEquivalent(sets: Weighed[]): string {
+  if (noWeight(sets) || sets.every((s) => unitOf(s) === 'kg' && s.load !== 'lado')) return '';
   const kg = sets.map(kgOf).filter((v) => v !== null);
   if (kg.length < sets.length) return '';
   const min = formatKg(Math.min(...kg));
@@ -76,8 +82,11 @@ export function kgEquivalent(sets: Pick<SetLike, 'weight' | 'unit' | 'plateWeigh
 /**
  * Volumen de un grupo de series: en kilos si se conocen los de todas (las libras se pasan),
  * en ladrillos si son todas de ladrillos, o null si no se pueden sumar. Sin peso, son las repeticiones.
+ * Por tiempo son los segundos, lleve peso o no.
  */
-function totalVolume(sets: SetLike[]): { volume: number; unit: 'kg' | 'ladrillos' | 'repeticiones' } | null {
+function totalVolume(sets: SetLike[]): Pick<DaySummary<SetLike>, 'volume' | 'unit'> | null {
+  if (sets.every((s) => s.timed)) return { volume: totalReps(sets), unit: 'segundos' };
+  if (sets.some((s) => s.timed)) return null;
   if (noWeight(sets)) return { volume: totalReps(sets), unit: 'repeticiones' };
   const kg = sets.map(kgOf);
   if (kg.every((v) => v !== null)) return { volume: sets.reduce((t, s, i) => t + kg[i]! * s.reps, 0), unit: 'kg' };
@@ -110,11 +119,18 @@ export function volumeByDay(sets: SetLike[], exerciseUnit: Unit): VolumeSeries {
   return { unit, points, left };
 }
 
+/** Segundos por día, para el gráfico de los ejercicios por tiempo. */
+export function timeByDay(sets: SetLike[]): VolumeSeries['points'] {
+  return groupByDate(sets.filter((s) => s.timed))
+    .map((d) => ({ date: d.date, value: d.volume }))
+    .reverse();
+}
+
 export interface DaySummary<T extends SetLike> {
   date: string;
   sets: T[];
   volume: number;
-  unit: 'kg' | 'ladrillos' | 'repeticiones' | null; // del volumen; null si ese día no se puede sumar
+  unit: 'kg' | 'ladrillos' | 'repeticiones' | 'segundos' | null; // del volumen; null si ese día no se puede sumar
 }
 
 /** Agrupa las series por día, del más nuevo al más viejo. */

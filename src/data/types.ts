@@ -1,7 +1,7 @@
 // Forma de los datos. Todos los registros llevan id único, fechas de creación y
 // modificación, y una marca de borrado en vez de eliminarse (ver IDEA.md).
 
-import type { Equipment, Unit, WeightUnit } from './equipment';
+import type { Equipment, Load, Unit, WeightUnit } from './equipment';
 
 export type MuscleGroup =
   | 'pecho'
@@ -64,9 +64,14 @@ export interface Exercise extends Base {
   name: string;
   group: MuscleGroup;
   equipment?: Equipment; // si falta, sale del nombre: usar equipmentOf()
+  measure?: 'reps' | 'tiempo'; // qué se cuenta, si la persona lo eligió: usar isTimed()
   weightUnit?: WeightUnit; // en qué se anota el peso; si falta, kg: usar unitFor()
+  stack?: 'ladrillos' | 'peso'; // en los de ladrillos, si se anota la cantidad (si falta) o el peso que marca la máquina: usar unitFor()
   plateWeight?: number; // cuánto pesa cada ladrillo de la máquina, si se sabe
   plateUnit?: WeightUnit; // unidad de plateWeight; si falta, kg
+  load?: Load; // con barra o discos, si se anota un lado o el total: usar loadFor()
+  barWeight?: number; // cuánto pesa la barra (o la máquina vacía), si se sabe; se suma cuando se anota un lado
+  barUnit?: WeightUnit; // unidad de barWeight; si falta, kg
   aliases?: string[]; // otros nombres aprendidos en la app; los que ya se conocen están en defaults.ts: usar otherNames()
   photoId?: string; // foto propia (tabla photos en el celular, Storage en la nube)
   mergedInto?: string; // se unió con otro ejercicio: el id del que quedó
@@ -79,6 +84,9 @@ export interface Workout extends Base {
   note: string;
   routineId?: string; // rutina con la que se empezó, si hubo
   supersets?: string[][]; // ejercicios que se hacen intercalados, por id
+  swaps?: Record<string, string>; // ejercicios cambiados por otro solo ese día (id -> id): usar planToday()
+  removedRows?: Record<string, number[]>; // series que se sacaron con la cruz: por ejercicio, qué renglones (desde 0)
+  skipped?: string[]; // ejercicios de la rutina que ese día no se hacen
 }
 
 export interface WorkoutSet extends Base {
@@ -90,7 +98,11 @@ export interface WorkoutSet extends Base {
   unit?: Unit; // si falta, kg: usar unitOf()
   plateWeight?: number; // cuánto pesaba cada ladrillo ese día: si cambia en el ejercicio, el historial no se toca
   plateUnit?: WeightUnit;
-  reps: number;
+  load?: Load; // si weight es un lado o el total: usar loadOf(), porque en las series viejas falta
+  barWeight?: number; // cuánto pesaba la barra ese día
+  barUnit?: WeightUnit;
+  reps: number; // repeticiones, o segundos si es por tiempo
+  timed?: 1; // la serie se hizo por tiempo
 }
 
 export interface WeekGoal extends Base {
@@ -108,7 +120,7 @@ export interface Combo extends Base {
 export interface RoutineItem {
   exerciseId: string;
   sets: number | null; // series objetivo
-  reps: string; // repeticiones objetivo: "10", "12-10-8-6", "8 a 10"; vacío si no hay
+  reps: string; // repeticiones objetivo: "10", "12-10-8-6", "8 a 10", o un tiempo: "30 seg"; vacío si no hay
 }
 
 /** Un día de una rutina: ejercicios con series × repeticiones objetivo, en orden. */

@@ -4,10 +4,13 @@ import { createExercise, listExercises, normalizeName, setPhoto } from '../data/
 import { otherNames } from '../data/defaults';
 import { MOBILITY, equipmentOf, guessEquipment, type Equipment } from '../data/equipment';
 import { MUSCLE_GROUPS, groupLabel, type Exercise, type MuscleGroup } from '../data/types';
+import { guessTimed } from '../lib/duration';
 import { matchExercise } from '../lib/matchExercise';
+import { isSimilar } from '../lib/similar';
 import { EquipmentIcon } from './EquipmentIcon';
 import { EquipmentOptions } from './EquipmentOptions';
 import { ExerciseImageButton, PhotoField, hasImage, type NewPhoto } from './ExerciseImage';
+import { MeasureSwitch } from './MeasureSwitch';
 import { Sheet } from './Sheet';
 
 /**
@@ -23,8 +26,12 @@ export function ExercisePicker({
   initialGroup,
   title = 'Agregar ejercicio',
   canCreate = true,
+  note,
+  similarTo,
 }: {
   title?: string;
+  note?: string;
+  similarTo?: Exercise; // los parecidos a este van primero
   canCreate?: boolean;
   initialQuery?: string;
   initialGroup?: MuscleGroup;
@@ -36,6 +43,7 @@ export function ExercisePicker({
   const [query, setQuery] = useState(initialQuery);
   const [chosenGroup, setNewGroup] = useState<MuscleGroup | null>(null); // null: el que se sugiere
   const [newEquipment, setNewEquipment] = useState<Equipment | null>(null); // null: lo que diga el nombre
+  const [newTimed, setNewTimed] = useState<boolean | null>(null); // null: lo que diga el nombre
   const [newPhoto, setNewPhoto] = useState<NewPhoto | null>(null);
   const [creating, setCreating] = useState(false);
   const all = useLiveQuery(listExercises);
@@ -55,10 +63,11 @@ export function ExercisePicker({
 
   // Sin músculos elegidos, o buscando, se muestran todos los grupos.
   const shownGroups = MUSCLE_GROUPS.filter((g) => groups.length === 0 || groups.includes(g.id));
+  const similarOnes = similarTo && !searching ? available.filter((e) => isSimilar(similarTo, e)) : [];
   const others = searching && groups.length > 0 ? available.filter((e) => !groups.includes(e.group)) : [];
 
   async function create() {
-    const e = await createExercise(query, newGroup, newEquipment ?? undefined);
+    const e = await createExercise(query, newGroup, newEquipment ?? undefined, newTimed === null ? undefined : newTimed ? 'tiempo' : 'reps');
     if (newPhoto) await setPhoto(e.id, newPhoto);
     onPick(e);
   }
@@ -81,6 +90,7 @@ export function ExercisePicker({
 
   return (
     <Sheet title={title} onClose={onClose}>
+      {note && <p className="muted small">{note}</p>}
       <input
         className="search"
         placeholder={canCreate ? 'Buscar o escribir uno nuevo' : 'Buscar'}
@@ -105,12 +115,18 @@ export function ExercisePicker({
       )}
 
       <div className="picker-list">
+        {similarOnes.length > 0 && (
+          <section>
+            <h3 className="section-title">Parecidos</h3>
+            <ul className="list">{similarOnes.map((e) => item(e, false))}</ul>
+          </section>
+        )}
         {shownGroups.map((g) => {
-          const list = available.filter((e) => e.group === g.id);
+          const list = available.filter((e) => e.group === g.id && !similarOnes.includes(e));
           if (list.length === 0) return null;
           return (
             <section key={g.id}>
-              <h3 className="section-title">{g.label}</h3>
+              <h3 className="section-title">{similarOnes.length > 0 ? `Otros de ${g.label.toLocaleLowerCase('es')}` : g.label}</h3>
               <ul className="list">{list.map((e) => item(e, false))}</ul>
             </section>
           );
@@ -150,6 +166,8 @@ export function ExercisePicker({
               </div>
               <p className="small">¿Con qué se hace?</p>
               <EquipmentOptions value={newEquipment ?? guessEquipment(query)} onChange={setNewEquipment} />
+              <p className="small">¿Qué se cuenta?</p>
+              <MeasureSwitch timed={newTimed ?? guessTimed(query)} onChange={setNewTimed} />
               <PhotoField value={newPhoto} onChange={setNewPhoto} />
               <button className="primary" onClick={create}>
                 Crear y agregar

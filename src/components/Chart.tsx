@@ -1,4 +1,5 @@
 import { formatDayMonth } from '../lib/dates';
+import { clock } from '../lib/duration';
 
 export interface Point {
   date: string;
@@ -30,7 +31,7 @@ export function LineChart({ points, unit }: { points: Point[]; unit: string }) {
   const x = (i: number) => PAD.left + (i / (points.length - 1)) * (W - PAD.left - PAD.right);
   const y = (v: number) => PAD.top + (1 - (v - min) / (max - min)) * (H - PAD.top - PAD.bottom);
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-  const fmt = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)));
+  const fmt = (v: number) => (unit === 'segundos' ? clock(v) : v >= 10000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)));
   const lastP = points[points.length - 1];
 
   return (

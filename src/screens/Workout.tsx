@@ -7,14 +7,16 @@ import { RestPicker, useRestSeconds } from '../components/RestPicker';
 import { RestTimer } from '../components/RestTimer';
 import { SetTable, type Cell } from '../components/SetTable';
 import { Sheet } from '../components/Sheet';
-import { getRoutine, getWorkout, listExercises, setsForWorkout, updateWorkout } from '../data/db';
+import { deleteSet, getRoutine, getWorkout, lastSessionSets, listExercises, setMeasure, setsForWorkout, updateWorkout } from '../data/db';
 import { groupsLabel, type Exercise, type RoutineItem, type Workout } from '../data/types';
 import { formatRest, formatShort, isLive } from '../lib/dates';
-import { groupBlocks, nextExercise, nextInSuperset } from '../lib/setRows';
+import { isTimed } from '../lib/duration';
+import { groupBlocks, nextExercise, nextInSuperset, plannedWithout } from '../lib/setRows';
+import { notForSwap, planToday, skipExercise, swapExercise } from '../lib/todayPlan';
 import { useWakeLock } from '../lib/useWakeLock';
 import { back, go } from '../router';
 
-type Panel = { kind: 'add' | 'groups' | 'rest' } | { kind: 'menu' | 'equipment' | 'superset'; exercise: Exercise };
+type Panel = { kind: 'add' | 'groups' | 'rest' | 'finish' } | { kind: 'menu' | 'equipment' | 'load' | 'superset' | 'swap'; exercise: Exercise };
 
 const scrollToExercise = (id: string) =>
   // Después de que se vaya el teclado y se pinte la serie.
@@ -65,31 +67,42 @@ export function WorkoutScreen({ id }: { id: string }) {
   if (!workout || !sets || !exercises || routine === undefined) return <div className="screen" />;
 
   const byId = new Map(exercises.map((e) => [e.id, e]));
-  const targets = new Map<string, RoutineItem>();
-  for (const item of routine?.items ?? []) if (byId.has(item.exerciseId)) targets.set(item.exerciseId, item);
   const countOf = (exerciseId: string) => sets.filter((s) => s.exerciseId === exerciseId).length;
 
-  // Orden: primero los de la rutina, después los que se hicieron, después los recién agregados.
-  const order = [...new Set([...targets.keys(), ...sets.map((s) => s.exerciseId), ...added])].filter((x) => byId.has(x));
+  const { order, targets, insteadOf } = planToday({
+    items: routine?.items ?? [],
+    changes: workout,
+    done: sets.map((s) => s.exerciseId),
+    added,
+    byId,
+  });
+  const skipped = (workout.skipped ?? []).filter((x) => byId.has(x) && !order.includes(x));
+  /** Las series de la rutina, sin las que se sacaron con la cruz. */
+  const plannedOf = (id: string, removed = workout.removedRows?.[id]) => {
+    const planned = targets.get(id)?.sets;
+    return planned ? plannedWithout(planned, removed, sets.filter((s) => s.exerciseId === id)) : undefined;
+  };
   const supersets = workout.supersets ?? [];
   const blocks = groupBlocks(order, supersets);
 
   // Al volver a abrir la app, sigue desde la última serie que se hizo.
   const latest = sets[sets.length - 1]?.exerciseId;
   const current =
-    focus ?? nextExercise(blocks, latest, countOf, (x) => countOf(x) < (targets.get(x)?.sets ?? 1)) ?? latest ?? order[order.length - 1];
+    focus ?? nextExercise(blocks, latest, countOf, (x) => countOf(x) < (plannedOf(x) ?? 1)) ?? latest ?? order[order.length - 1];
 
-  const total = [...targets.values()].reduce((n, t) => n + (t.sets ?? 0), 0);
-  const done = [...targets.values()].reduce((n, t) => n + Math.min(countOf(t.exerciseId), t.sets ?? 0), 0);
+  const goals = [...targets.keys()].map((id) => ({ id, planned: plannedOf(id) ?? 0 }));
+  const total = goals.reduce((n, g) => n + g.planned, 0);
+  const done = goals.reduce((n, g) => n + Math.min(countOf(g.id), g.planned), 0);
+  const pending = goals.filter((g) => countOf(g.id) < g.planned);
 
   function onSaved(exerciseId: string, count: number, planned: number) {
     const block = blocks.find((b) => b.includes(exerciseId)) ?? [exerciseId];
     const el = document.getElementById(`ej-${exerciseId}`);
     still.current = el && current !== exerciseId ? { el, top: el.getBoundingClientRect().top } : null;
     const counts = (x: string) => (x === exerciseId ? count : countOf(x));
-    const missing = (x: string) => counts(x) < (targets.get(x)?.sets ?? (x === exerciseId ? planned : 1));
+    const missing = (x: string) => counts(x) < (plannedOf(x) ?? (x === exerciseId ? planned : 1));
     // Intercalado: al otro ejercicio sin descanso; se descansa cuando los dos van parejos.
-    const other = nextInSuperset(block, exerciseId, counts, (x) => targets.get(x)?.sets ?? planned);
+    const other = nextInSuperset(block, exerciseId, counts, (x) => plannedOf(x) ?? planned);
     if (other) {
       setRestEnd(null);
       setFocus(other);
@@ -115,20 +128,68 @@ export function WorkoutScreen({ id }: { id: string }) {
     setPanel(null);
   }
 
+  /** Cambia un ejercicio solo en este entrenamiento, y sigue con el nuevo. */
+  async function swap(from: string, to: string) {
+    // Uno recién agregado y sin series no está guardado en ningún lado: alcanza con reemplazarlo.
+    if (!targets.has(from) && countOf(from) === 0 && !insteadOf.has(from)) setAdded((p) => p.map((x) => (x === from ? to : x)));
+    else await updateWorkout(workout!.id, swapExercise(workout!, from, to));
+    setPanel(null);
+    setRestEnd(null);
+    setFocus(to);
+    scrollToExercise(to);
+  }
+
+  async function remove(exercise: Exercise) {
+    const done = sets!.filter((s) => s.exerciseId === exercise.id);
+    const loss = done.length === 1 ? 'Se borra la serie que cargaste.' : `Se borran las ${done.length} series que cargaste.`;
+    if (done.length > 0 && !confirm(`¿Quitar «${exercise.name}» de este entrenamiento? ${loss}`)) return;
+    for (const s of done) await deleteSet(s.id);
+    // Si ya se había cambiado por otro, sin series no aparece más: sigue el otro.
+    const skip = targets.has(exercise.id) && !workout!.swaps?.[exercise.id];
+    // Si después se vuelve a poner, vuelve con todas sus series.
+    const { [exercise.id]: _, ...removedRows } = workout!.removedRows ?? {};
+    await updateWorkout(workout!.id, { removedRows, ...(skip ? skipExercise(workout!, exercise.id) : {}) });
+    setAdded((p) => p.filter((x) => x !== exercise.id));
+    if (current === exercise.id) setFocus(null);
+    setPanel(null);
+  }
+
+  /** Se sacó o se volvió a poner una serie. Sin ninguna, se quita el ejercicio, que después se puede volver a poner. */
+  async function changeRows(exercise: Exercise, removed: number[], left: number) {
+    if (left === 0) return remove(exercise);
+    const { [exercise.id]: _, ...others } = workout!.removedRows ?? {};
+    await updateWorkout(workout!.id, { removedRows: removed.length ? { ...others, [exercise.id]: removed } : others });
+    // Con las que quedan ya terminó: toca el siguiente.
+    const count = countOf(exercise.id);
+    if (current !== exercise.id || count === 0 || count < left) return;
+    setFocus(nextExercise(blocks, exercise.id, countOf, (x) => x !== exercise.id && countOf(x) < (plannedOf(x) ?? 1)) ?? exercise.id);
+  }
+
+  const onlyToday = live ? 'Solo hoy' : 'Solo ese día';
+  const restore = (id: string) => updateWorkout(workout.id, { skipped: (workout.skipped ?? []).filter((x) => x !== id) });
+
   const table = (exerciseId: string) => (
     <SetTable
       key={exerciseId}
       workout={workout}
       exercise={byId.get(exerciseId)!}
       target={targets.get(exerciseId)}
+      insteadOf={byId.get(insteadOf.get(exerciseId) ?? '')?.name}
       sets={sets.filter((s) => s.exerciseId === exerciseId).sort((a, b) => a.order - b.order)}
       current={current === exerciseId}
+      live={live}
       cell={cell?.exerciseId === exerciseId ? cell : null}
       onCell={(c) => {
         setCell(c);
         if (c) setFocus(c.exerciseId);
       }}
       onSaved={(count, planned) => onSaved(exerciseId, count, planned)}
+      onTimer={() => {
+        setFocus(exerciseId);
+        setRestEnd(null);
+      }}
+      onRows={(removed, left) => void changeRows(byId.get(exerciseId)!, removed, left)}
+      onLoad={() => setPanel({ kind: 'load', exercise: byId.get(exerciseId)! })}
       onMenu={() => {
         setCell(null);
         setPanel({ kind: 'menu', exercise: byId.get(exerciseId)! });
@@ -150,7 +211,7 @@ export function WorkoutScreen({ id }: { id: string }) {
             {total > 0 && ` · ${done} de ${total} series`}
           </span>
         </div>
-        <button className="finish" onClick={() => go('/')}>
+        <button className="finish" onClick={() => (pending.length > 0 ? setPanel({ kind: 'finish' }) : go('/'))}>
           Terminar
         </button>
         {total > 0 && (
@@ -172,6 +233,15 @@ export function WorkoutScreen({ id }: { id: string }) {
           table(block[0])
         ),
       )}
+
+      {skipped.map((x) => (
+        <div key={x} className="skipped">
+          <span className="muted">Quitaste {byId.get(x)!.name}</span>
+          <button className="link" onClick={() => restore(x)}>
+            Volver a poner
+          </button>
+        </div>
+      ))}
 
       <button className="add-exercise" onClick={() => setPanel({ kind: 'add' })}>
         + Agregar ejercicio
@@ -199,6 +269,7 @@ export function WorkoutScreen({ id }: { id: string }) {
           groups={workout.groups}
           exclude={order}
           onPick={(e) => {
+            if (workout.skipped?.includes(e.id)) void restore(e.id);
             setAdded((p) => [...p, e.id]);
             setFocus(e.id);
             setPanel(null);
@@ -206,6 +277,28 @@ export function WorkoutScreen({ id }: { id: string }) {
           }}
           onClose={() => setPanel(null)}
         />
+      )}
+
+      {panel?.kind === 'finish' && (
+        <Sheet title="Quedan series sin tildar" onClose={() => setPanel(null)}>
+          <p>Solo se guardan las tildadas. Estas no van a contar:</p>
+          <ul className="pending-sets">
+            {pending.map((g) => (
+              <li key={g.id}>
+                <span>{byId.get(g.id)!.name}</span>
+                <span className="muted">
+                  {g.planned - countOf(g.id)} de {g.planned}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button className="primary big" onClick={() => go('/')}>
+            Terminar igual
+          </button>
+          <button className="secondary big" onClick={() => setPanel(null)}>
+            Seguir cargando
+          </button>
+        </Sheet>
       )}
 
       {panel?.kind === 'rest' && (
@@ -229,6 +322,15 @@ export function WorkoutScreen({ id }: { id: string }) {
       {panel?.kind === 'menu' && (
         <Sheet title={panel.exercise.name} onClose={() => setPanel(null)}>
           <div className="workout-options">
+            {insteadOf.has(panel.exercise.id) && (
+              <button onClick={() => swap(panel.exercise.id, insteadOf.get(panel.exercise.id)!)}>
+                Volver a {byId.get(insteadOf.get(panel.exercise.id)!)!.name}
+              </button>
+            )}
+            <button onClick={() => setPanel({ kind: 'swap', exercise: panel.exercise })}>
+              <span>Cambiar por otro</span>
+              {targets.has(panel.exercise.id) && <span className="muted">{onlyToday}</span>}
+            </button>
             {linked(panel.exercise.id) ? (
               <button onClick={() => unlink(panel.exercise.id)}>Dejar de intercalar</button>
             ) : (
@@ -237,20 +339,31 @@ export function WorkoutScreen({ id }: { id: string }) {
               )
             )}
             <button onClick={() => setPanel({ kind: 'equipment', exercise: panel.exercise })}>Con qué se hace</button>
+            <MeasureOption
+              exercise={panel.exercise}
+              target={targets.get(panel.exercise.id)}
+              date={workout.date}
+              onDone={() => setPanel(null)}
+            />
             <button onClick={() => go(`/ejercicio/${panel.exercise.id}`)}>Ver historial y avance</button>
-            {!targets.has(panel.exercise.id) && countOf(panel.exercise.id) === 0 && (
-              <button
-                className="danger"
-                onClick={() => {
-                  setAdded((p) => p.filter((x) => x !== panel.exercise.id));
-                  setPanel(null);
-                }}
-              >
-                Quitar del entrenamiento
-              </button>
-            )}
+            <button className="danger" onClick={() => remove(panel.exercise)}>
+              <span>Quitar</span>
+              {targets.has(panel.exercise.id) && <span className="muted">{onlyToday}</span>}
+            </button>
           </div>
         </Sheet>
+      )}
+
+      {panel?.kind === 'swap' && (
+        <ExercisePicker
+          title={`Cambiar ${panel.exercise.name}`}
+          note={routine ? 'Solo en este entrenamiento: la rutina queda igual.' : undefined}
+          groups={[panel.exercise.group]}
+          similarTo={panel.exercise}
+          exclude={notForSwap(workout, order, panel.exercise.id)}
+          onPick={(e) => swap(panel.exercise.id, e.id)}
+          onClose={() => setPanel(null)}
+        />
       )}
 
       {panel?.kind === 'superset' && (
@@ -267,10 +380,36 @@ export function WorkoutScreen({ id }: { id: string }) {
         </Sheet>
       )}
 
-      {panel?.kind === 'equipment' && (
-        <EquipmentSheet exercise={byId.get(panel.exercise.id) ?? panel.exercise} onClose={() => setPanel(null)} />
+      {(panel?.kind === 'equipment' || panel?.kind === 'load') && (
+        <EquipmentSheet
+          exercise={byId.get(panel.exercise.id) ?? panel.exercise}
+          onlyLoad={panel.kind === 'load'}
+          onClose={() => setPanel(null)}
+        />
       )}
     </div>
+  );
+}
+
+/** Pasar un ejercicio de repeticiones a tiempo, o al revés. */
+function MeasureOption({
+  exercise,
+  target,
+  date,
+  onDone,
+}: {
+  exercise: Exercise;
+  target?: RoutineItem;
+  date: string;
+  onDone: () => void;
+}) {
+  const last = useLiveQuery(() => lastSessionSets(exercise.id, date), [exercise.id, date]);
+  const timed = isTimed(exercise, { target, last });
+  return (
+    <button onClick={() => setMeasure(exercise.id, timed ? 'reps' : 'tiempo').then(onDone)}>
+      <span>{timed ? 'Contar repeticiones' : 'Contar por tiempo'}</span>
+      <span className="muted">Ahora: {timed ? 'tiempo' : 'repeticiones'}</span>
+    </button>
   );
 }
 

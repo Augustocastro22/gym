@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { listExercises, type RoutineDraft } from '../data/db';
 import { equipmentOf } from '../data/equipment';
 import { groupsLabel, type Exercise, type MuscleGroup } from '../data/types';
+import { isTimed, withTimeUnit } from '../lib/duration';
 import { newId } from '../lib/ids';
 import { EquipmentIcon } from './EquipmentIcon';
 import { ExercisePicker } from './ExercisePicker';
@@ -66,7 +67,7 @@ export function RoutineForm({
 
   function pick(e: Exercise) {
     if (picking === 'nuevo') {
-      onChange({ ...draft, items: [...draft.items, emptyItem(e.id)] });
+      onChange({ ...draft, items: [...draft.items, emptyItem(e.id, 4, isTimed(e) ? '30 seg' : '10')] });
     } else if (picking) {
       setItem(picking, { exerciseId: e.id });
     }
@@ -93,6 +94,7 @@ export function RoutineForm({
       <ol className="routine-items">
         {draft.items.map((item, index) => {
           const exercise = item.exerciseId ? exercises.get(item.exerciseId) : undefined;
+          const timed = isTimed(exercise ?? { id: '', name: item.readName ?? '' }, { target: item });
           return (
             <li key={item.key} className={`card routine-item ${exercise ? '' : 'unresolved'}`}>
               <div className="routine-item-head">
@@ -139,11 +141,12 @@ export function RoutineForm({
                 </label>
                 <span className="times">×</span>
                 <label className="grow">
-                  <span className="muted small">Repeticiones</span>
+                  <span className="muted small">{timed ? 'Tiempo' : 'Repeticiones'}</span>
                   <input
                     value={item.reps}
-                    placeholder="10 o 12-10-8"
+                    placeholder={timed ? '30 seg o 1 min' : '10 o 12-10-8'}
                     onChange={(e) => setItem(item.key, { reps: e.target.value })}
+                    onBlur={() => timed && withTimeUnit(item.reps) !== item.reps && setItem(item.key, { reps: withTimeUnit(item.reps) })}
                   />
                 </label>
               </div>

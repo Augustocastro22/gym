@@ -861,6 +861,19 @@ details.card summary {
   min-height: 28px;
   margin-bottom: 6px;
 }
+.measure-switch {
+  align-self: flex-start;
+}
+.measure-switch button {
+  padding: 0 16px;
+}
+.measure-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .plate-help {
   margin: 0;
 }
@@ -989,13 +1002,22 @@ details.card summary {
 }
 .set-row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 80px 64px 48px;
+  grid-template-columns: 32px minmax(0, 1fr) 76px 60px 44px 32px;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin: 0 -16px;
-  padding: 0 10px 0 16px;
+  padding: 0 6px 0 16px;
   min-height: 54px;
   font-variant-numeric: tabular-nums;
+}
+/* Por tiempo: "10:00" y el dibujo de arrancar necesitan más lugar que las repeticiones. */
+.set-table.timed .set-row {
+  grid-template-columns: 32px minmax(0, 1fr) 60px 82px 44px 32px;
+}
+.workout .cell .play {
+  fill: var(--accent);
+  stroke: none;
+  margin-right: 6px;
 }
 .set-labels {
   min-height: 26px;
@@ -1005,6 +1027,17 @@ details.card summary {
 .set-labels span:nth-child(3),
 .set-labels span:nth-child(4) {
   text-align: center;
+}
+/* Se toca para pasar de repeticiones a tiempo, o al revés. */
+.switch-count {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
 }
 .set-row .num {
   font-weight: 600;
@@ -1020,7 +1053,7 @@ details.card summary {
   text-overflow: ellipsis;
 }
 .set-row .prev {
-  white-space: nowrap;
+  line-height: 1.2;
   font-size: 0.92rem;
   color: var(--muted);
 }
@@ -1067,6 +1100,24 @@ details.card summary {
   color: var(--muted);
   stroke-width: 2.6;
 }
+.remove-set {
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.pending-sets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pending-sets li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--surface-2);
+}
 .next .tick svg {
   background: var(--accent);
   color: var(--accent-text);
@@ -1106,6 +1157,14 @@ details.card summary {
   font-size: 0.85rem;
   color: var(--muted);
 }
+.load-total {
+  margin: -2px 0 10px;
+  font-size: 0.88rem;
+}
+.load-total .link {
+  display: block;
+  min-height: 44px;
+}
 .add-set {
   width: 100%;
   min-height: 44px;
@@ -1136,6 +1195,18 @@ details.card summary {
   font-weight: 600;
   color: var(--accent);
   margin-bottom: -10px;
+}
+.skipped {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: -14px 0;
+}
+.skipped .link {
+  flex: none;
+  min-height: 44px;
 }
 .add-exercise {
   min-height: 54px;
@@ -1235,8 +1306,11 @@ details.card summary {
 
 @media (max-width: 350px) {
   .set-row {
-    grid-template-columns: 22px minmax(0, 1fr) 66px 50px 44px;
-    gap: 4px;
+    grid-template-columns: 16px minmax(0, 1fr) 62px 48px 42px 28px;
+    gap: 3px;
+  }
+  .set-table.timed .set-row {
+    grid-template-columns: 16px minmax(0, 1fr) 48px 70px 42px 28px;
   }
   .set-row .prev {
     font-size: 0.82rem;
@@ -1244,6 +1318,60 @@ details.card summary {
   .set-labels span:first-child {
     visibility: hidden;
   }
+}
+
+/* Temporizador de una serie: ocupa la pantalla, para leerlo desde el piso */
+.set-timer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 20px);
+  background: var(--bg);
+  touch-action: manipulation;
+}
+.set-timer-title {
+  text-align: center;
+}
+.set-timer-dial {
+  position: relative;
+  flex: 0 1 auto;
+  height: min(80vw, 50vh, 360px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.set-timer-dial svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.set-timer-dial circle {
+  stroke: var(--surface-2);
+  stroke-width: 4;
+}
+.set-timer-dial .left {
+  stroke: var(--accent);
+}
+.set-timer-dial strong {
+  font-size: min(25vw, 15vh, 110px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.set-timer-actions {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.set-timer-actions .link {
+  min-height: 48px;
+  padding: 0 8px;
 }
 
 /* Descanso: una sola línea, sin recuadros */

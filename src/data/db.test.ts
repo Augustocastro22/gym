@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addSet,
   applyPlate,
+  convertTimed,
+  setMeasure,
+  setStack,
   setPlate,
   setWeightUnit,
   convertSets,
@@ -30,10 +33,54 @@ import {
   startWorkout,
   trainedDates,
 } from './db';
-import { equipmentOf, unitOf } from './equipment';
+import { equipmentOf, unitFor, unitOf } from './equipment';
 
 beforeEach(async () => {
   await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.combos.clear(), db.routines.clear(), db.meta.clear()]);
+});
+
+describe('ejercicios de ladrillos por peso', () => {
+  it('anota kilos o libras, sin tocar lo cargado hasta que se corrige', async () => {
+    const e = await createExercise('Camilla de isquios nueva', 'piernas');
+    const w = await startWorkout('2026-12-30', ['piernas']);
+    const unit = async () => unitFor((await getExercise(e.id))!);
+    const units = async () => (await setsForWorkout(w.id)).map((s) => [s.weight, unitOf(s)]);
+    expect(await unit()).toBe('ladrillos');
+    await addSet(w, e.id, 6, 12);
+    await setStack(e.id, 'peso');
+    expect(await unit()).toBe('kg');
+    await addSet(w, e.id, 35, 12);
+    expect(await units()).toEqual([[6, 'ladrillos'], [35, 'kg']]);
+    await setWeightUnit(e.id, 'lb');
+    expect(await unit()).toBe('lb');
+    await convertSets(e.id, 'kg');
+    expect(await units()).toEqual([[6, 'kg'], [35, 'kg']]);
+    await setStack(e.id, 'ladrillos');
+    expect(await unit()).toBe('ladrillos');
+  });
+});
+
+describe('ejercicios por tiempo', () => {
+  it('guarda los segundos, y corrige los que se anotaron como repeticiones', async () => {
+    const e = await createExercise('Plancha rara', 'abdominales', 'sinpeso', 'tiempo');
+    const w = await startWorkout('2026-12-30', ['abdominales']);
+    await addSet(w, e.id, 0, 12);
+    await addSet(w, e.id, 0, 30, undefined, true);
+    const timed = async () => (await setsForWorkout(w.id)).map((s) => [s.reps, s.timed]);
+    expect(await timed()).toEqual([[12, undefined], [30, 1]]);
+    await convertTimed(e.id, true);
+    expect(await timed()).toEqual([[12, 1], [30, 1]]);
+    await convertTimed(e.id, false);
+    expect(await timed()).toEqual([[12, undefined], [30, undefined]]);
+    await setMeasure(e.id, 'reps');
+    expect((await getExercise(e.id))?.measure).toBe('reps');
+  });
+
+  it('sigue siendo por tiempo al cambiarle el nombre', async () => {
+    const e = await createExercise('Plancha', 'abdominales');
+    await renameExercise(e.id, 'Tabla');
+    expect((await getExercise(e.id))?.measure).toBe('tiempo');
+  });
 });
 
 describe('ejercicios', () => {

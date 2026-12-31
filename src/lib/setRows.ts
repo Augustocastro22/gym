@@ -1,25 +1,30 @@
 // Renglones de la tabla de series: las ya hechas y las que faltan, con lo que se sugiere en cada una.
 
-import { KG_PER_LB, toKg, unitOf, type Unit } from '../data/equipment';
+import { KG_PER_LB, toKg, unitOf, type Load, type Unit } from '../data/equipment';
 import type { RoutineItem, WorkoutSet } from '../data/types';
+import { isTimeText, targetSeconds } from './duration';
 import { firstReps } from './routineText';
-import { formatLoad, formatWeight } from './stats';
+import { formatCount, formatLoad, formatWeight } from './stats';
 
 /** Lo que se escribió en una serie que todavía no se tildó. */
 export interface Draft {
   weight?: string;
   reps?: string;
+  seconds?: string; // aparte de las repeticiones, por si se cambia lo que se cuenta
 }
 
 export interface SetRow {
   set?: WorkoutSet; // si está, la serie ya se hizo
+  removed?: boolean; // se sacó con la cruz: no se muestra, pero los demás renglones conservan su lugar
   previous?: WorkoutSet; // la misma serie, la última vez
   weight: string;
-  reps: string;
+  reps: string; // segundos, si es por tiempo
   typed?: { weight: boolean; reps: boolean }; // escrito a mano y todavía sin tildar
 }
 
 const DEFAULT_SETS = 4;
+const DEFAULT_REPS = 10;
+const DEFAULT_SECONDS = 30;
 
 /** Repeticiones objetivo de cada serie, si la rutina las da una por una ("12-10-8-6"). */
 export function repsPerSet(target?: Pick<RoutineItem, 'reps'>): number[] {
@@ -28,26 +33,29 @@ export function repsPerSet(target?: Pick<RoutineItem, 'reps'>): number[] {
   return nums.length > 1 && nums.every(Number.isFinite) ? nums : [];
 }
 
-export function targetText(t: RoutineItem): string {
+export function targetText(t: Pick<RoutineItem, 'sets' | 'reps'>): string {
   if (t.sets && t.reps) return `${t.sets} × ${t.reps}`;
   if (t.sets) return `${t.sets} series`;
-  return t.reps ? `${t.reps} repeticiones` : '';
+  return t.reps && !isTimeText(t.reps) ? `${t.reps} repeticiones` : t.reps;
 }
 
-/** El peso de otra serie, en la unidad en que se anota ahora. Vacío si no se puede pasar. */
-export function suggestWeight(from: { weight: number; unit?: Unit } | undefined, unit: Unit): string {
-  if (!from) return '';
+/** El peso de otra serie, en la unidad en que se anota ahora. Vacío si no se puede pasar, como de un lado al total. */
+export function suggestWeight(from: { weight: number; unit?: Unit; load?: Load } | undefined, unit: Unit, load?: Load): string {
+  if (!from || (load && from.load && from.load !== load)) return '';
   const fromUnit = unitOf(from);
   if (fromUnit === unit) return formatWeight(from.weight);
   if (fromUnit === 'ladrillos' || unit === 'ladrillos') return '';
   return String(Math.round(unit === 'lb' ? from.weight / KG_PER_LB : toKg(from.weight, fromUnit)));
 }
 
-/** "20 × 10", con la unidad solo si no es la que se usa ahora. Sin unidad (ejercicio sin peso), "10". */
-export function previousText(set: WorkoutSet, unit: Unit | null): string {
-  if (unit === null && set.weight === 0) return String(set.reps);
-  const load = unitOf(set) === unit ? formatWeight(set.weight) : formatLoad(set.weight, unitOf(set));
-  return `${load} × ${set.reps}`;
+export const LOAD_TAG: Record<Load, string> = { lado: '/lado', total: ' total' };
+
+/** "20 × 10", con la unidad solo si no es la que se usa ahora. Sin unidad (ejercicio sin peso), "10". Por tiempo, "0:30". */
+export function previousText(set: WorkoutSet, unit: Unit | null, load?: Load): string {
+  if (set.weight === 0 && (unit === null || set.timed)) return formatCount(set);
+  const weight = unitOf(set) === unit ? formatWeight(set.weight) : formatLoad(set.weight, unitOf(set));
+  const other = load && set.load && set.load !== load ? LOAD_TAG[set.load] : ''; // se anotó de la otra manera
+  return `${weight}${other} × ${formatCount(set)}`;
 }
 
 /** Cuántas series se muestran: las de la rutina o, si no dice, las de la última vez. */
@@ -70,6 +78,7 @@ export function placeSets(sets: WorkoutSet[]): (WorkoutSet | undefined)[] {
  * Cada renglón vale por sí mismo: lo que se escribe o se hace en uno no cambia a los demás.
  * Lo que se sugiere es la misma serie de la última vez. Si el ejercicio es nuevo no hay de dónde sacarlo:
  * solo la serie que sigue toma lo de la anterior ya hecha.
+ * Con `timed`, los números son segundos: no se sugieren a partir de repeticiones, ni al revés.
  */
 export function buildRows(o: {
   sets: WorkoutSet[];
@@ -78,30 +87,46 @@ export function buildRows(o: {
   count: number;
   unit: Unit;
   drafts: Record<number, Draft>;
+  timed?: boolean;
+  load?: Load;
+  removed?: number[];
 }): SetRow[] {
+  const timed = !!o.timed;
   const placed = placeSets(o.sets);
-  const perSet = repsPerSet(o.target);
-  const usual = o.target ? firstReps(o.target.reps) : null;
-  const next = nextRow(placed);
+  const times = timed ? targetSeconds(o.target?.reps ?? '') : [];
+  const perSet = !timed ? repsPerSet(o.target) : times.length > 1 ? times : [];
+  const usual = timed ? times[0] : o.target ? firstReps(o.target.reps) : null;
+  const countOf = (s?: WorkoutSet) => (s && !!s.timed === timed ? s.reps : undefined);
+  const removed = removedOf(o.removed, o.sets);
+  let next = 0;
+  while (placed[next] || removed.includes(next)) next++;
   return Array.from({ length: Math.max(o.count, placed.length) }, (_, i) => {
     const set = placed[i];
     const previous = o.last[i];
     if (set) return { set, previous, weight: formatWeight(set.weight), reps: String(set.reps) };
     const draft = o.drafts[i] ?? {}; // uno que se borró y quedó vacío vuelve a lo sugerido
-    const before = i === next ? placed[i - 1] : undefined;
+    const written = timed ? draft.seconds : draft.reps;
+    const before = i === next ? placed.slice(0, i).filter(Boolean).pop() : undefined;
     return {
       previous,
-      typed: { weight: !!draft.weight, reps: !!draft.reps },
-      weight: draft.weight || suggestWeight(previous ?? o.last[o.last.length - 1] ?? before, o.unit),
-      reps: draft.reps || String(perSet[i] ?? previous?.reps ?? usual ?? before?.reps ?? 10),
+      removed: removed.includes(i),
+      typed: { weight: !!draft.weight, reps: !!written },
+      weight: draft.weight || suggestWeight(previous ?? o.last[o.last.length - 1] ?? before, o.unit, o.load),
+      reps: written || String(perSet[i] ?? countOf(previous) ?? usual ?? countOf(before) ?? (timed ? DEFAULT_SECONDS : DEFAULT_REPS)),
     };
   });
 }
 
-/** El renglón que toca: el primero sin hacer. */
-export function nextRow(placed: (WorkoutSet | undefined)[]): number {
-  const free = placed.findIndex((s) => !s);
-  return free < 0 ? placed.length : free;
+/** Los renglones que se sacaron. Si después llegó una serie en uno (de otro celular), ese vuelve. */
+export function removedOf(removed: number[] | undefined, sets: WorkoutSet[]): number[] {
+  if (!removed?.length) return [];
+  const placed = placeSets(sets);
+  return removed.filter((i) => !placed[i]);
+}
+
+/** Cuántas series quedan previstas, sin las que se sacaron. Nunca menos que las hechas. */
+export function plannedWithout(planned: number, removed: number[] | undefined, sets: WorkoutSet[]): number {
+  return Math.max(sets.length, planned - removedOf(removed, sets).filter((i) => i < planned).length);
 }
 
 /** Ejercicios en orden, con los intercalados juntos en el lugar del primero. */

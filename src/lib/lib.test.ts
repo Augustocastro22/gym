@@ -1,7 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, formatPastDay, formatRest, formatShort, isLive, weekDates, weekStart } from './dates';
 import { equipmentOf, guessEquipment } from '../data/equipment';
-import { formatWeight, groupByDate, kgEquivalent, summarizeSets, volume, volumeByDay } from './stats';
+import { formatWeight, groupByDate, kgEquivalent, summarizeSets, timeByDay, volume, volumeByDay } from './stats';
+
+describe('series por tiempo', () => {
+  const s = (date: string, order: number, reps: number, more = {}) => ({ date, order, weight: 0, reps, timed: 1 as const, ...more });
+
+  it('se resumen y se suman como tiempo', () => {
+    const sets = [s('2026-12-28', 1, 30), s('2026-12-28', 2, 45), s('2026-12-30', 1, 60)];
+    expect(summarizeSets(sets.slice(0, 2))).toBe('0:30 / 0:45');
+    expect(summarizeSets([s('2026-12-28', 1, 30, { weight: 10 })])).toBe('10 kg × 0:30');
+    expect(groupByDate(sets)[1]).toMatchObject({ volume: 75, unit: 'segundos' });
+    expect(timeByDay(sets)).toEqual([
+      { date: '2026-12-28', value: 75 },
+      { date: '2026-12-30', value: 60 },
+    ]);
+  });
+
+  it('no se mezclan con las de repeticiones', () => {
+    const mixed = [s('2026-12-28', 1, 30), { date: '2026-12-28', order: 2, weight: 0, reps: 12 }];
+    expect(summarizeSets(mixed)).toBe('0:30 / 12');
+    expect(groupByDate(mixed)[0].unit).toBeNull();
+    expect(timeByDay(mixed)).toEqual([{ date: '2026-12-28', value: 30 }]);
+  });
+});
 import { newId } from './ids';
 import { groupsLabel, sameGroups } from '../data/types';
 

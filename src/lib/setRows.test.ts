@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSet } from '../data/types';
 import { loadDrafts, saveDrafts } from './drafts';
-import { buildRows, groupBlocks, nextExercise, nextInSuperset, nextRow, placeSets, previousText } from './setRows';
+import { buildRows, groupBlocks, nextExercise, nextInSuperset, placeSets, plannedWithout, previousText, targetText } from './setRows';
 
 const set = (order: number, weight: number, reps: number, more: Partial<WorkoutSet> = {}): WorkoutSet => ({
   id: `s${order}`, createdAt: '', updatedAt: '', deleted: 0, workoutId: 'w', exerciseId: 'e', date: '2026-12-30', order, weight, reps, ...more,
@@ -32,8 +32,6 @@ describe('tabla de series', () => {
     const rows = buildRows({ sets: [set(2, 50, 12)], last, count: 3, unit: 'kg', drafts });
     expect(values(rows)).toEqual(['30×10', '50×12', '45×8']);
     expect(rows.map((r) => !!r.set)).toEqual([false, true, false]);
-    expect(nextRow(placeSets([set(2, 50, 12)]))).toBe(0);
-    expect(nextRow(placeSets([set(1, 50, 12), set(2, 50, 12)]))).toBe(2);
   });
 
   it('en un ejercicio nuevo, solo la serie que sigue toma lo de la anterior', () => {
@@ -59,6 +57,57 @@ describe('tabla de series', () => {
     expect(previousText(last[0], 'lb')).toBe('20 kg × 10');
     expect(previousText(set(1, 0, 10), null)).toBe('10');
     expect(previousText(last[0], null)).toBe('20 kg × 10');
+  });
+});
+
+describe('series que se sacan con la cruz', () => {
+  const rows = (removed: number[], sets: WorkoutSet[] = []) =>
+    buildRows({ sets, last: [], target: { exerciseId: 'e', sets: 4, reps: '12-10-8-6' }, count: 4, unit: 'kg', drafts: {}, removed });
+
+  it('las demás conservan su lugar y su objetivo', () => {
+    expect(rows([1]).filter((r) => !r.removed).map((r) => r.reps)).toEqual(['12', '8', '6']);
+  });
+
+  it('la que sigue toma el peso de la última hecha, aunque se haya sacado la del medio', () => {
+    expect(values(rows([1], [set(1, 40, 12)]))).toEqual(['40×12', '×10', '40×8', '×6']);
+  });
+
+  it('una serie hecha se ve siempre', () => {
+    expect(rows([1], [set(2, 40, 10)]).map((r) => !!r.removed)).toEqual([false, false, false, false]);
+  });
+
+  it('no cuentan entre las previstas', () => {
+    expect(plannedWithout(4, undefined, [])).toBe(4);
+    expect(plannedWithout(4, [3], [set(1, 40, 12)])).toBe(3);
+    expect(plannedWithout(4, [3, 5], [])).toBe(3); // la 5 era una agregada
+    expect(plannedWithout(2, [0, 1], [set(3, 40, 12)])).toBe(1);
+  });
+});
+
+describe('series por tiempo', () => {
+  const reps = (o: Partial<Parameters<typeof buildRows>[0]>) =>
+    buildRows({ sets: [], last: [], count: 3, unit: 'kg', drafts: {}, timed: true, ...o }).map((r) => r.reps);
+  const target = (text: string) => ({ exerciseId: 'e', sets: 3, reps: text });
+
+  it('sugiere los segundos de la rutina, los de la última vez o 30', () => {
+    expect(reps({})).toEqual(['30', '30', '30']);
+    expect(reps({ target: target('1 min') })).toEqual(['60', '60', '60']);
+    expect(reps({ target: target('30-45-60 seg') })).toEqual(['30', '45', '60']);
+    expect(reps({ last: [set(1, 0, 50, { timed: 1 }), set(2, 0, 40, { timed: 1 })] })).toEqual(['50', '40', '30']);
+  });
+
+  it('no toma repeticiones como segundos, ni al revés', () => {
+    expect(reps({ last: [set(1, 0, 12)] })[0]).toBe('30');
+    expect(reps({ last: [set(1, 0, 50, { timed: 1 })], timed: false })[0]).toBe('10');
+    expect(reps({ drafts: { 0: { reps: '12' }, 1: { seconds: '75' } } })).toEqual(['30', '75', '30']);
+  });
+
+  it('muestra el tiempo y el objetivo con su unidad', () => {
+    expect(previousText(set(1, 0, 90, { timed: 1 }), 'kg')).toBe('1:30');
+    expect(previousText(set(1, 10, 30, { timed: 1 }), 'kg')).toBe('10 × 0:30');
+    expect(targetText(target('30 seg'))).toBe('3 × 30 seg');
+    expect(targetText({ sets: null, reps: '1 min' })).toBe('1 min');
+    expect(targetText({ sets: null, reps: '10' })).toBe('10 repeticiones');
   });
 });
 

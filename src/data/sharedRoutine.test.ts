@@ -41,6 +41,18 @@ const BENCH = 'seed-press-banca-con-barra';
 beforeEach(newPhone);
 
 describe('compartir una rutina', () => {
+  it('un ejercicio por tiempo llega con la unidad, y no figura como cambiado', async () => {
+    const own = await createExercise('Equilibrio', 'movilidad', 'sinpeso', 'tiempo');
+    const items = [
+      { exerciseId: 'seed-plancha', sets: 3, reps: '40' },
+      { exerciseId: own.id, sets: 3, reps: '10' }, // eran repeticiones: se pasó a tiempo después
+    ];
+    const r = await createRoutine({ name: 'Core', groups: ['movilidad'], items });
+    const shared = await link(r.id);
+    expect(shared.items.map((i) => i.reps)).toEqual(['40 seg', '10']);
+    expect((await previewShared(shared)).changed).toBe(false);
+  });
+
   it('llega con nombre, músculos, orden y objetivos, y crea los ejercicios hechos a mano', async () => {
     const own = await createExercise('Press Svend', 'pecho', 'discos');
     const r = await createRoutine({

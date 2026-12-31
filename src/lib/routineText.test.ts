@@ -20,6 +20,21 @@ describe('renglones de rutina', () => {
     ['Crunch en polea x 20', 'Crunch en polea', null, '20'],
     ['Gemelos 20 reps', 'Gemelos', null, '20'],
     ['Aperturas con mancuernas', 'Aperturas con mancuernas', null, ''],
+    // por tiempo
+    ['Plancha 3x30 seg', 'Plancha', 3, '30 seg'],
+    ['Plancha 3x30seg', 'Plancha', 3, '30 seg'],
+    ['Plancha 3 x 30s', 'Plancha', 3, '30 s'],
+    ['Plancha 3x1min', 'Plancha', 3, '1 min'],
+    ['Plancha 3x1:30', 'Plancha', 3, '1:30'],
+    ['Plancha 3x30-45-60 seg', 'Plancha', 3, '30-45-60 seg'],
+    ['Plancha 3 series de 45 segundos', 'Plancha', 3, '45 segundos'],
+    ['Plancha x 40 seg', 'Plancha', null, '40 seg'],
+    ['Plancha 1 minuto', 'Plancha', null, '1 minuto'],
+    ['Bici fija 10 min', 'Bici fija', null, '10 min'],
+    // el descanso no es un tiempo del ejercicio
+    ['Press banca 4x10 90 seg', 'Press banca 90 seg', 4, '10'],
+    ['Press banca 3 series 90 seg descanso', 'Press banca seg descanso', 3, '90'],
+    ['Prensa 4 12 90 seg', 'Prensa', 4, '12'],
     // errores típicos de la lectura de fotos
     ['Press banca 4x1O', 'Press banca', 4, '10'],
     ['Curl alternado 3xl2', 'Curl alternado', 3, '12'],

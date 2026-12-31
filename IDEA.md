@@ -44,10 +44,18 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - Lo escrito sin tildar se ve en blanco (lo sugerido, en gris) y no se pierde al cambiar de pantalla o cerrar la app. Igual no cuenta hasta que se tilda.
   - Un casillero que se borra y queda vacío pide un número y no salta a otro. Si se cierra vacío, vuelve a lo sugerido (30/12/2026).
   - La serie que toca tiene debajo un − y un + para el peso y otro para las repeticiones (30/12/2026). Pasan solos a la siguiente al tildar, y se esconden mientras está abierto el teclado.
-  - Se pueden hacer menos series que las previstas: solo cuentan las tildadas. Un ejercicio que se dejó con menos series no se vuelve a marcar como el que toca; uno salteado entero, sí.
+  - Se pueden hacer menos series que las previstas: solo cuentan las tildadas. Las que no se van a hacer se sacan con una cruz, y también se descuentan del total (30/12/2026). Con "+ Serie" vuelve la última que se sacó. Al sacarlas todas se quita el ejercicio, solo ese día. Una serie ya hecha primero se destilda.
+  - Al tocar "Terminar" con series sin tildar, la app dice cuáles no se van a guardar (30/12/2026).
+  - Un ejercicio que se dejó con menos series no se vuelve a marcar como el que toca; uno salteado entero, sí.
   - Están todos los ejercicios a la vista: se puede tildar en cualquiera. Lo naranja marca la serie que toca.
   - Dos o más ejercicios se pueden intercalar desde los tres puntos: la app lleva de uno al otro y el descanso arranca al completar la vuelta.
   - Al lado del nombre va el dibujo quieto del ejercicio (o la foto propia); al tocarlo se abre en grande.
+- Cambiar o quitar un ejercicio en el medio del entrenamiento (decidido el 30/12/2026), por ejemplo si la máquina está ocupada:
+  - Está en los tres puntos del ejercicio. Vale solo para ese día: la rutina queda igual.
+  - Al cambiarlo se ofrecen primero los parecidos (mismo músculo y mismo movimiento), después los otros del músculo, y buscando, cualquiera.
+  - El nuevo queda en el mismo lugar, con las series y repeticiones de la rutina, y dice "En lugar de…". El peso que sugiere es el suyo, el de la última vez que se hizo.
+  - Si ya había series hechas del primero, no se pierden: quedan los dos, y el nuevo arranca con todas las series de la rutina. El que quiere hacer menos deja las otras sin tildar. Se puede volver al que estaba.
+  - Al quitar uno con series cargadas, avisa que se borran. Uno quitado se puede volver a poner.
 - Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
   - Cuánto se descansa se elige al empezar el entrenamiento, o "Sin descanso" (decidido el 30/12/2026). Queda guardado para la próxima vez y se puede cambiar durante el entrenamiento. Al contador se le siguen sumando o restando 15 segundos.
 - Se puede cargar un entrenamiento de un día que ya pasó, desde el inicio (decidido el 30/12/2026). Cuenta en su fecha para la meta semanal y el avance, y no usa el descanso.
@@ -79,13 +87,29 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
 - El avance se ve por ejercicio, en dos partes (decidido el 17/12/2026):
   - Historial con el detalle de cada día: fecha, peso y repeticiones de cada serie (por ejemplo, 40 kg × 10 / 10 / 8 / 6).
   - Gráfico del volumen de cada día (suma de peso × repeticiones de todas las series), para ver la tendencia.
-- Un ejercicio puede ser "Sin peso" (decidido el 30/12/2026; hasta ahí todos llevaban peso): se anotan solo las repeticiones, y el historial dice "10 / 10". Es para movilidad, planchas y abdominales. Se elige en "¿Con qué se hace?", y la app lo propone sola si el nombre es de movilidad.
+- Un ejercicio puede ser "Sin peso" (decidido el 30/12/2026; hasta ahí todos llevaban peso): se anotan solo las repeticiones, y el historial dice "10 / 10". Es para movilidad y abdominales. Se elige en "¿Con qué se hace?", y la app lo propone sola si el nombre es de movilidad.
+- Ejercicios por tiempo (decidido el 30/12/2026; hasta ahí los segundos se anotaban como repeticiones):
+  - En vez de repeticiones dicen "Tiempo". Al tocar el tiempo de una serie arranca una cuenta regresiva a pantalla completa. Al llegar a cero suena, vibra y guarda la serie; si se corta antes, guarda lo que se hizo. Después arranca el descanso, como siempre.
+  - El tiempo también se puede escribir a mano, o tildar la serie sin usar el temporizador. En un entrenamiento de otro día se escribe.
+  - Cómo sabe la app cuáles son, en este orden: lo que eligió la persona, lo que dice la rutina ("3x30 seg"), cómo se hizo la última vez y el nombre (plancha, estiramiento, isométrico, bici…).
+  - Si se equivoca, se cambia con un toque durante el entrenamiento: en los de abdominales, movilidad o sin peso, tocando "Reps" o "Tiempo" arriba de la columna; en los demás, desde los tres puntos. También en Avance o al crearlo.
+  - Si la rutina pedía repeticiones ("3x10") y se pasa a tiempo, ese 10 no se toma como segundos: arranca en 30.
+  - Los botones − y + van de a 15 segundos (de a un minuto desde los 5 minutos). Otro número se escribe.
+  - Pueden llevar peso o no. El gráfico muestra la suma del tiempo de cada día.
+  - Las series de antes quedan como repeticiones. En Avance se pregunta si esos números eran segundos, y se corrigen todas juntas.
 - Movilidad es un grupo más, como los músculos, y se puede elegir para un día (decidido el 30/12/2026).
 - En los ejercicios con mancuernas se anota el peso de una mancuerna, el que tiene escrito (decidido el 17/12/2026).
 - Cada ejercicio es de mancuernas, barra, ladrillos o discos, con su dibujo al lado, y se cambia tocando el dibujo (decidido el 30/12/2026).
   - En los de ladrillos (máquinas y poleas, por ejemplo el peck deck) se anota la cantidad de ladrillos en vez de los kg.
+  - También se puede anotar el peso que marca la máquina en vez de la cantidad (decidido el 30/12/2026), porque en algunas, como la camilla de isquios, los ladrillos no pesan todos lo mismo. Se elige en cada ejercicio, tocando "Ladrillos" arriba de la columna. Viene en cantidad.
   - Kilos y ladrillos no se suman ni se comparan, salvo que se sepa cuánto pesa cada ladrillo. Lo cargado antes en kg queda igual hasta que se corrige desde la app.
   - Si se quiere, se puede poner cuánto pesa cada ladrillo en ese ejercicio (decidido el 30/12/2026). Cada serie recuerda el peso del ladrillo de ese día, porque cambia según la máquina y el gimnasio.
+- Con barra se anota lo que se cargó de un solo lado (decidido el 30/12/2026; antes la app no aclaraba si era un lado o los dos):
+  - La columna dice "kg por lado", y debajo de la serie que toca se ve el total: los dos lados más la barra.
+  - Cuánto pesa la barra se pone una vez por ejercicio (20, 15 o 10 kg con un toque, u otro número). Cada serie recuerda la barra de ese día. Sin ese dato se cuentan solo los discos, y la app avisa que falta.
+  - En cada ejercicio se puede pasar a "Total", para las barras fijas que ya traen el peso escrito. Se cambia tocando "kg por lado".
+  - Las máquinas que se cargan de los dos lados (prensa, hack, Hammer) van igual, y el peso de la máquina vacía es opcional. Los demás ejercicios de discos se anotan en total.
+  - Las series cargadas antes se toman como de un lado. Si en algún ejercicio eran el total, al pasarlo a "Total" la app ofrece corregirlas todas juntas.
 - El peso se puede anotar en kg o en libras (decidido el 30/12/2026). Se guarda el número que dice la máquina y al lado se ve cuánto es en kg. La elección queda por ejercicio, y el gráfico de avance va siempre en kg.
 - Meta semanal (decidido el 17/12/2026):
   - La semana va de lunes a domingo.
@@ -136,6 +160,5 @@ Ejemplo (inventado): press de banca, 40 kg x 10, 40 kg x 10, 40 kg x 8.
 
 ## Por decidir
 
-1. **Ejercicios por tiempo** (plancha): hoy los segundos se anotan como repeticiones.
-2. **Gráfico de los ejercicios sin peso:** hoy suma kilos × repeticiones, así que da siempre cero. Podría contar repeticiones.
-3. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.
+1. **Gráfico de los ejercicios sin peso:** hoy suma kilos × repeticiones, así que da siempre cero. Podría contar repeticiones.
+2. **Apagar GitHub Pages:** cuando el celular ya use la dirección de Vercel y se confirme que los datos están ahí.

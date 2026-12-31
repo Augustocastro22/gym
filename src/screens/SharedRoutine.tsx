@@ -7,6 +7,7 @@ import { equipmentOf, guessEquipment } from '../data/equipment';
 import { daysLabel } from '../data/plans';
 import { groupLabel, groupsLabel } from '../data/types';
 import { openShared } from '../lib/share';
+import { isTimeText } from '../lib/duration';
 import type { SharedItem, SharedRoutine } from '../lib/shareLink';
 import { go } from '../router';
 
@@ -16,7 +17,7 @@ const isInstalled = () =>
 function targetText(i: SharedItem): string {
   if (i.sets && i.reps) return `${i.sets} × ${i.reps}`;
   if (i.sets) return `${i.sets} series`;
-  return i.reps ? `${i.reps} rep.` : '';
+  return i.reps && !isTimeText(i.reps) ? `${i.reps} rep.` : i.reps;
 }
 
 /** Rutina que mandó otra persona, con uno o varios días. Se revisa acá y solo se guarda si se toca el botón. */
