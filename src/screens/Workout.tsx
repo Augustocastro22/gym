@@ -5,9 +5,10 @@ import { ExercisePicker } from '../components/ExercisePicker';
 import { GroupChips } from '../components/GroupChips';
 import { RestPicker, useRestSeconds } from '../components/RestPicker';
 import { RestTimer } from '../components/RestTimer';
+import { RoutineButtons } from '../components/RoutineButtons';
 import { SetTable, type Cell } from '../components/SetTable';
 import { Sheet } from '../components/Sheet';
-import { deleteSet, getRoutine, getWorkout, lastSessionSets, listExercises, setMeasure, setsForWorkout, updateWorkout } from '../data/db';
+import { changeRoutine, deleteSet, getRoutine, getWorkout, lastSessionSets, listExercises, listRoutines, setMeasure, setsForWorkout, updateWorkout } from '../data/db';
 import { groupsLabel, type Exercise, type RoutineItem, type Workout } from '../data/types';
 import { formatRest, formatShort, isLive } from '../lib/dates';
 import { isTimed } from '../lib/duration';
@@ -16,7 +17,7 @@ import { notForSwap, planToday, skipExercise, swapExercise } from '../lib/todayP
 import { useWakeLock } from '../lib/useWakeLock';
 import { back, go } from '../router';
 
-type Panel = { kind: 'add' | 'groups' | 'rest' | 'finish' } | { kind: 'menu' | 'equipment' | 'load' | 'superset' | 'swap'; exercise: Exercise };
+type Panel = { kind: 'add' | 'groups' | 'rest' | 'finish' | 'routine' } | { kind: 'menu' | 'equipment' | 'load' | 'superset' | 'swap'; exercise: Exercise };
 
 const scrollToExercise = (id: string) =>
   // Después de que se vaya el teclado y se pinte la serie.
@@ -30,6 +31,7 @@ export function WorkoutScreen({ id }: { id: string }) {
     () => (workout?.routineId ? getRoutine(workout.routineId).then((r) => r ?? null) : null),
     [workout?.routineId],
   );
+  const hasRoutines = useLiveQuery(async () => (await listRoutines()).length > 0);
   const restSeconds = useRestSeconds();
   const [added, setAdded] = useState<string[]>([]); // agregados que todavía no tienen series
   const [cell, setCell] = useState<Cell | null>(null);
@@ -165,6 +167,16 @@ export function WorkoutScreen({ id }: { id: string }) {
     setFocus(nextExercise(blocks, exercise.id, countOf, (x) => x !== exercise.id && countOf(x) < (plannedOf(x) ?? 1)) ?? exercise.id);
   }
 
+  /** Se había elegido mal: arranca la otra rutina. Lo que ya se hizo queda abajo. */
+  async function pickRoutine(routineId?: string) {
+    await changeRoutine(workout!.id, routineId);
+    setAdded([]);
+    setFocus(null);
+    setRestEnd(null);
+    setPanel(null);
+    window.scrollTo(0, 0);
+  }
+
   const onlyToday = live ? 'Solo hoy' : 'Solo ese día';
   const restore = (id: string) => updateWorkout(workout.id, { skipped: (workout.skipped ?? []).filter((x) => x !== id) });
 
@@ -254,6 +266,17 @@ export function WorkoutScreen({ id }: { id: string }) {
             <span className="muted">{restSeconds ? formatRest(restSeconds) : 'Sin descanso'}</span>
           </button>
         )}
+        {(routine || hasRoutines) && (
+          <button
+            onClick={() => {
+              setCell(null);
+              setPanel({ kind: 'routine' });
+            }}
+          >
+            <span>Rutina</span>
+            <span className="muted">{routine?.name ?? 'Sin rutina'}</span>
+          </button>
+        )}
         <button onClick={() => setPanel({ kind: 'groups' })}>
           <span>Músculos</span>
           <span className="muted">{groupsLabel(workout.groups)}</span>
@@ -307,6 +330,23 @@ export function WorkoutScreen({ id }: { id: string }) {
           <button className="primary big" onClick={() => setPanel(null)}>
             Listo
           </button>
+        </Sheet>
+      )}
+
+      {panel?.kind === 'routine' && (
+        <Sheet title={routine ? 'Cambiar rutina' : 'Elegir rutina'} onClose={() => setPanel(null)}>
+          {sets.length > 0 && (
+            <p className="muted small">
+              {sets.length === 1 ? 'La serie que ya tildaste no se borra' : `Las ${sets.length} series que ya tildaste no se borran`}: lo que
+              no esté en la otra rutina queda abajo.
+            </p>
+          )}
+          <RoutineButtons current={routine?.id} onPick={(r) => void pickRoutine(r.id)} />
+          {routine && (
+            <button className="link" onClick={() => void pickRoutine()}>
+              Seguir sin rutina
+            </button>
+          )}
         </Sheet>
       )}
 

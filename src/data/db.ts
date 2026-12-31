@@ -433,6 +433,28 @@ export async function updateWorkout(id: string, changes: Partial<Pick<Workout, '
   await db.workouts.update(id, { ...clean, updatedAt: now() });
 }
 
+/**
+ * Cambia la rutina de un entrenamiento ya empezado (o la saca, sin `routineId`). Las series hechas no se tocan.
+ * Lo que se cambió, quitó o intercaló era de la rutina anterior, así que se limpia.
+ */
+export async function changeRoutine(workoutId: string, routineId?: string): Promise<void> {
+  const workout = await getWorkout(workoutId);
+  if (!workout) return;
+  const routine = routineId ? await getRoutine(routineId) : undefined;
+  const used = new Set((await setsForWorkout(workoutId)).map((s) => s.exerciseId));
+  const done = (await listExercises()).filter((e) => used.has(e.id)).map((e) => e.group);
+  const groups = [...new Set([...(routine?.groups ?? []), ...done])];
+  await db.workouts.update(workoutId, {
+    routineId: routine?.id,
+    groups: groups.length > 0 ? sortGroups(groups) : workout.groups,
+    swaps: undefined,
+    skipped: undefined,
+    removedRows: undefined,
+    supersets: undefined,
+    updatedAt: now(),
+  });
+}
+
 // ---------- Combinaciones guardadas ----------
 
 export async function listCombos(): Promise<Combo[]> {

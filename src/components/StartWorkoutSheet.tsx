@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { deleteCombo, listCombos, listRoutines, saveCombo } from '../data/db';
-import { groupPlans } from '../data/plans';
+import { deleteCombo, listCombos, saveCombo } from '../data/db';
 import { groupsLabel, sameGroups, type MuscleGroup, type Routine } from '../data/types';
 import { formatShort } from '../lib/dates';
 import { GroupChips } from './GroupChips';
 import { RestPicker } from './RestPicker';
+import { RoutineButtons } from './RoutineButtons';
 import { Sheet } from './Sheet';
 
 /** Elegir qué se entrena (o qué se entrenó, si se carga un día que ya pasó): una combinación guardada, o músculos sueltos combinados. */
@@ -19,7 +19,6 @@ export function StartWorkoutSheet({
   onClose: () => void;
 }) {
   const combos = useLiveQuery(listCombos);
-  const routines = useLiveQuery(async () => groupPlans(await listRoutines()).flatMap((p) => p.days));
   const [groups, setGroups] = useState<MuscleGroup[]>([]);
   const [save, setSave] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -35,19 +34,7 @@ export function StartWorkoutSheet({
     <Sheet title={pastDate ? `¿Qué entrenaste el ${formatShort(pastDate)}?` : '¿Qué entrenás hoy?'} onClose={onClose}>
       {!pastDate && <RestPicker />}
 
-      {routines && routines.length > 0 && (
-        <section className="stack">
-          <h3 className="section-title">Tus rutinas</h3>
-          {routines.map((r) => (
-            <button key={r.id} className="secondary big routine-button" onClick={() => onStart(r.groups, r)}>
-              <span>{r.name}</span>
-              <span className="muted small">
-                {r.items.length} {r.items.length === 1 ? 'ejercicio' : 'ejercicios'}
-              </span>
-            </button>
-          ))}
-        </section>
-      )}
+      <RoutineButtons title="Tus rutinas" onPick={(r) => onStart(r.groups, r)} />
 
       {combos && combos.length > 0 && (
         <section className="stack">

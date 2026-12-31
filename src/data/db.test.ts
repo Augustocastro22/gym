@@ -4,6 +4,7 @@ import {
   addSet,
   applyPlate,
   convertTimed,
+  changeRoutine,
   setMeasure,
   setStack,
   setPlate,
@@ -31,12 +32,43 @@ import {
   setsForWorkout,
   setWeekGoal,
   startWorkout,
+  getWorkout,
+  updateWorkout,
   trainedDates,
 } from './db';
 import { equipmentOf, unitFor, unitOf } from './equipment';
 
 beforeEach(async () => {
   await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear(), db.weekGoals.clear(), db.combos.clear(), db.routines.clear(), db.meta.clear()]);
+});
+
+describe('cambiar la rutina de un entrenamiento empezado', () => {
+  it('no toca las series, limpia los cambios de la otra y ajusta los músculos', async () => {
+    const press = await createExercise('Press de prueba', 'pecho');
+    const squat = await createExercise('Sentadilla de prueba', 'piernas');
+    const row = await createExercise('Remo de prueba', 'espalda');
+    const a = await createRoutine({ name: 'A', groups: ['pecho', 'espalda'], items: [{ exerciseId: press.id, sets: 3, reps: '10' }, { exerciseId: row.id, sets: 3, reps: '10' }] });
+    const b = await createRoutine({ name: 'B', groups: ['piernas'], items: [{ exerciseId: squat.id, sets: 4, reps: '8' }] });
+    const w = await startWorkout('2026-11-03', a.groups, a.id);
+    await updateWorkout(w.id, { swaps: { x: 'y' }, skipped: [row.id], removedRows: { [press.id]: [2] }, supersets: [[press.id, row.id]] });
+
+    // Sin series: queda como si se hubiera empezado con la otra.
+    await changeRoutine(w.id, b.id);
+    const clean = (await getWorkout(w.id))!;
+    expect(clean).toMatchObject({ routineId: b.id, groups: ['piernas'] });
+    for (const key of ['swaps', 'skipped', 'removedRows', 'supersets'] as const) expect(clean[key]).toBeUndefined();
+
+    // Con series: siguen, y su músculo también.
+    await addSet(w, squat.id, 60, 8);
+    await changeRoutine(w.id, a.id);
+    expect((await setsForWorkout(w.id)).map((s) => [s.exerciseId, s.weight, s.reps])).toEqual([[squat.id, 60, 8]]);
+    expect([...(await getWorkout(w.id))!.groups].sort()).toEqual(['espalda', 'pecho', 'piernas']);
+
+    // Sin rutina: quedan los músculos de lo hecho.
+    await changeRoutine(w.id);
+    expect(await getWorkout(w.id)).toMatchObject({ groups: ['piernas'] });
+    expect((await getWorkout(w.id))!.routineId).toBeUndefined();
+  });
 });
 
 describe('ejercicios de ladrillos por peso', () => {

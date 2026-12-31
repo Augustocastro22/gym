@@ -56,6 +56,10 @@ Registrar en cada entrenamiento el peso y las repeticiones de cada ejercicio, pa
   - El nuevo queda en el mismo lugar, con las series y repeticiones de la rutina, y dice "En lugar de…". El peso que sugiere es el suyo, el de la última vez que se hizo.
   - Si ya había series hechas del primero, no se pierden: quedan los dos, y el nuevo arranca con todas las series de la rutina. El que quiere hacer menos deja las otras sin tildar. Se puede volver al que estaba.
   - Al quitar uno con series cargadas, avisa que se borran. Uno quitado se puede volver a poner.
+- Cambiar la rutina de un entrenamiento ya empezado (decidido el 30/12/2026), por si se eligió mal:
+  - Está abajo, en "Rutina", junto a Descanso y Músculos. También se puede seguir sin rutina, o elegir una si se empezó sin ella.
+  - Se puede siempre, aunque haya series tildadas: no se borran. Las de ejercicios que no están en la otra rutina quedan abajo.
+  - Los ejercicios cambiados, quitados o intercalados eran de la rutina anterior, así que se olvidan.
 - Temporizador de descanso (decidido el 18/12/2026): arranca al guardar una serie y avisa con vibración y sonido. Mientras se entrena, la pantalla queda prendida. Solo avisa con la app abierta: sin servidor no puede mandar notificaciones.
   - Cuánto se descansa se elige al empezar el entrenamiento, o "Sin descanso" (decidido el 30/12/2026). Queda guardado para la próxima vez y se puede cambiar durante el entrenamiento. Al contador se le siguen sumando o restando 15 segundos.
 - Se puede cargar un entrenamiento de un día que ya pasó, desde el inicio (decidido el 30/12/2026). Cuenta en su fecha para la meta semanal y el avance, y no usa el descanso.
