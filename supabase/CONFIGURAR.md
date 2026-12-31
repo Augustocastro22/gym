@@ -9,13 +9,11 @@ Proyecto **gym** (organización "Gym", plan gratis, São Paulo): https://supabas
 - **Direcciones permitidas** (Authentication → URL Configuration): la principal es `https://gymrats-app.vercel.app/`; también están `gym-zeta-jade.vercel.app`, GitHub Pages y `http://localhost:5173`. Si la app se publica en otra dirección, hay que sumarla ahí.
 - **Dirección y clave pública** en `src/data/cloudConfig.ts`. Esa clave está hecha para ir en la app. **Nunca** poner la *secret key* ni la *service_role*.
 
-## Fotos de los ejercicios
+## Fotos de los ejercicios (30/12/2026)
 
-Las fotos propias se guardan en Storage, en la carpeta privada `exercise-photos`. La crea `schema.sql` con sus permisos: cada usuario ve, sube y borra solo las suyas. El dueño lo corrió el 30/12/2026.
+Las fotos propias se guardan en Storage, en la carpeta privada `exercise-photos`, que crea `supabase/schema.sql`. Ya está corrido (comprobado el 30/12/2026: la carpeta existe). En un proyecto nuevo, pegar todo el archivo en **SQL Editor → New query** y tocar **Run**. Se puede volver a correr entero: no borra datos.
 
-Si la carpeta faltara, las fotos quedan en el celular y suben solas después. Lo demás se sincroniza igual.
-
-El plan gratis da 1 GB para archivos y 5 GB de descarga por mes. Cada foto pesa unos 200 KB como mucho (la carpeta no acepta más de 1 MB), así que entran unas 5000.
+El plan gratis da 1 GB para archivos y 5 GB de descarga por mes. Cada foto pesa como mucho unos 200 KB (con el bucket no deja subir más de 1 MB), así que entran unas 5000.
 
 ## Rutinas compartidas (30/12/2026)
 
